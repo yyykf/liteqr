@@ -89,13 +89,14 @@ Prerequisites: JDK 21 and Android SDK (Platform `36.1` + Build Tools `36.0.0`).
 ./scripts/verify_apk.sh app/build/outputs/apk/release/app-release.apk
 ```
 
-### 3-Stage Hardened Release Pipeline
+### Release PR & 3-Stage Hardened Release Pipeline
 
-Defined in [.github/workflows/release.yml](.github/workflows/release.yml), triggered by pushing a `vMAJOR.MINOR.PATCH` tag on `main`:
+Defined in [.github/workflows/release.yml](.github/workflows/release.yml) with [release-please-config.json](release-please-config.json):
 
-1. **Build Job** (`contents: read`, no signing secrets): runs unit tests, builds unsigned release APK, enforces strict permission gate, and exports artifact SHA-256;
-2. **Sign Job** (protected `release` Environment, never executes repo Gradle code): independently re-verifies unsigned digest, package name, and permission allowlist, then runs `zipalign -f -P 16 4` and `apksigner sign`;
-3. **Publish Job** (only stage with `contents: write`): verifies 16 KB alignment, APK signature, and permission allowlist, generates `.sha256`, and publishes the GitHub Release.
+1. **Release PR (`release-please`)**: Every `feat:` / `fix:` PR merged into `main` automatically opens or updates a Release PR that bumps the semantic version and updates `CHANGELOG.md`. Merging the Release PR creates the `vMAJOR.MINOR.PATCH` tag and a **Draft** GitHub Release (manual `v*` tag pushes on `main` are also supported).
+2. **Build Job** (`contents: read`, no signing secrets): checks out the exact tag, verifies it is on `main`, runs unit tests, builds the unsigned release APK, enforces the strict permission gate, and exports the artifact SHA-256;
+3. **Sign Job** (protected `release` Environment restricted to `main` and `v*`, never executes repo Gradle code): independently re-verifies unsigned digest, package name, and permission allowlist, then runs `zipalign -f -P 16 4` and `apksigner sign`;
+4. **Publish Job** (`contents: write`): verifies 16 KB alignment, APK signature, and permission allowlist, generates `.sha256`, attaches assets to the Draft Release, and publishes it.
 
 Required Secrets under the `release` Environment:
 - `LITEQR_KEYSTORE_BASE64`: Base64-encoded release keystore (`base64 -i signing/liteqr-release.jks | tr -d '\n'`)

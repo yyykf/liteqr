@@ -89,13 +89,14 @@ APK 每次构建和发版都会通过 [scripts/verify_apk.sh](scripts/verify_apk
 ./scripts/verify_apk.sh app/build/outputs/apk/release/app-release.apk
 ```
 
-### GitHub Actions 三段式安全发版
+### Release PR + 三段式安全发版
 
-工作流定义在 [.github/workflows/release.yml](.github/workflows/release.yml)，推送位于 `main` 分支上的 `vMAJOR.MINOR.PATCH` 标签自动触发：
+工作流定义在 [.github/workflows/release.yml](.github/workflows/release.yml)，配合 [release-please-config.json](release-please-config.json) 使用：
 
-1. **Build Job**（无签名密钥、`contents: read`）：执行单测、构建未签名 APK、校验权限白名单并输出 SHA-256；
-2. **Sign Job**（受保护 `release` Environment，不执行仓库 Gradle 脚本）：独立复核未签名产物摘要、包名与严格权限白名单后，执行 `zipalign -f -P 16 4` 与 `apksigner sign`；
-3. **Publish Job**（仅此阶段具备 `contents: write`）：复核 16 KB 对齐、签名与权限白名单后生成 `.sha256` 并发布 GitHub Release。
+1. **Release PR（`release-please`）**：每次有 `feat:` / `fix:` PR 合并进 `main`，机器人自动创建或更新一个 Release PR（计算 SemVer 版本号并更新 `CHANGELOG.md`）。合并该 Release PR 后自动打 `vMAJOR.MINOR.PATCH` 标签并创建 **Draft** GitHub Release（同时兼容手动推送 `v*` 标签）；
+2. **Build Job**（无签名密钥、`contents: read`）：检出目标标签并校验提交在 `main` 上，执行单测、构建未签名 APK、校验权限白名单并输出 SHA-256；
+3. **Sign Job**（受保护 `release` Environment，仅限 `main` 分支与 `v*` 标签、不执行仓库 Gradle 脚本）：独立复核未签名产物摘要、包名与严格权限白名单后，执行 `zipalign -f -P 16 4` 与 `apksigner sign`；
+4. **Publish Job**（仅此阶段具备发布资产权限）：复核 16 KB 对齐、签名与权限白名单后生成 `.sha256`，上传到 Draft Release 并转为正式公开。
 
 `release` Environment 需配置的 Secrets：
 - `LITEQR_KEYSTORE_BASE64`：Keystore 的 Base64 内容（`base64 -i signing/liteqr-release.jks | tr -d '\n'`）

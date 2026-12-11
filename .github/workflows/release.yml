@@ -2,45 +2,87 @@ name: Release APK
 
 on:
   push:
+    branches:
+      - main
     tags:
       - "v*"
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
 
 jobs:
+  # Stage 0: Maintain Release PR on main and create Draft Release + tag when Release PR merges
+  release-please:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+    steps:
+      - name: Run release-please
+        id: release
+        uses: googleapis/release-please-action@668c1de704f17c706ec89857d41bc761a4835d9a # v5.0.2
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
   # Stage 1: Untrusted build boundary — NO signing secrets accessible here
   build:
+    needs: [release-please]
+    if: >-
+      ${{ !failure() && !cancelled() && (
+        startsWith(github.ref, 'refs/tags/v') ||
+        needs.release-please.outputs.release_created == 'true'
+      ) }}
     runs-on: ubuntu-latest
     outputs:
+      tag_name: ${{ steps.target.outputs.tag }}
       unsigned_sha256: ${{ steps.hash.outputs.sha256 }}
-      version_name: ${{ steps.version.outputs.name }}
-      version_code: ${{ steps.version.outputs.code }}
+      version_name: ${{ steps.target.outputs.name }}
+      version_code: ${{ steps.target.outputs.code }}
     steps:
-      - name: Checkout tag
+      - name: Resolve target release tag and version
+        id: target
+        env:
+          RP_TAG: ${{ needs.release-please.outputs.tag_name }}
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF}" == refs/tags/v* ]]; then
+            TAG_NAME="${GITHUB_REF_NAME}"
+          else
+            TAG_NAME="${RP_TAG}"
+          fi
+          if [[ ! "$TAG_NAME" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
+            echo "ERROR: Tag must follow semantic version vMAJOR.MINOR.PATCH (got: $TAG_NAME)" >&2
+            exit 1
+          fi
+          VERSION_NAME="${TAG_NAME#v}"
+          VERSION_CODE=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))
+          echo "tag=${TAG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
+          echo "code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+
+      - name: Checkout target tag
         uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
+          ref: ${{ steps.target.outputs.tag }}
           fetch-depth: 0
 
       - name: Verify tag points to reviewed main branch
         run: |
-          git merge-base --is-ancestor "${GITHUB_SHA}" origin/main || {
+          set -euo pipefail
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          git merge-base --is-ancestor HEAD origin/main || {
             echo "ERROR: Release tag commit is not on main branch" >&2
             exit 1
           }
-
-      - name: Derive version from tag
-        id: version
-        run: |
-          TAG_NAME="${GITHUB_REF_NAME}"
-          VERSION_NAME="${TAG_NAME#v}"
-          if [[ ! "$VERSION_NAME" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
-            echo "ERROR: Tag must follow semantic version vMAJOR.MINOR.PATCH (got: $TAG_NAME)" >&2
-            exit 1
-          fi
-          VERSION_CODE=$(( BASH_REMATCH[1] * 10000 + BASH_REMATCH[2] * 100 + BASH_REMATCH[3] ))
-          echo "name=${VERSION_NAME}" >> "$GITHUB_OUTPUT"
-          echo "code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 21
         uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.4.0
@@ -58,8 +100,8 @@ jobs:
 
       - name: Test & build unsigned Release APK
         env:
-          VERSION_NAME: ${{ steps.version.outputs.name }}
-          VERSION_CODE: ${{ steps.version.outputs.code }}
+          VERSION_NAME: ${{ steps.target.outputs.name }}
+          VERSION_CODE: ${{ steps.target.outputs.code }}
         run: |
           ./gradlew testDebugUnitTest assembleRelease \
             -Pliteqr.versionName="${VERSION_NAME}" \
@@ -85,7 +127,7 @@ jobs:
 
   # Stage 2: Protected signing boundary — NEVER executes repo Gradle/build scripts
   sign:
-    needs: build
+    needs: [build]
     runs-on: ubuntu-latest
     environment: release
     outputs:
@@ -213,7 +255,7 @@ jobs:
           path: work/${{ steps.sign_apk.outputs.apk_filename }}
           retention-days: 1
 
-  # Stage 3: Publish boundary — only job with contents: write
+  # Stage 3: Publish boundary — uploads verified APK + .sha256 and publishes the Draft Release
   publish:
     needs: [build, sign]
     runs-on: ubuntu-latest
@@ -278,15 +320,31 @@ jobs:
 
           (cd release && sha256sum "$APK_FILENAME" > "${APK_FILENAME}.sha256")
 
-      - name: Create GitHub Release
+      - name: Attach APK & publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG_NAME: ${{ needs.build.outputs.tag_name }}
           APK_FILENAME: ${{ needs.sign.outputs.apk_filename }}
         run: |
           set -euo pipefail
+          if [[ ! "$TAG_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "ERROR: Invalid tag name!" >&2
+            exit 1
+          fi
           APK="release/${APK_FILENAME}"
-          gh release create "${GITHUB_REF_NAME}" \
-            "$APK" \
-            "${APK}.sha256" \
-            --title "简扫 / LiteQR ${GITHUB_REF_NAME}" \
-            --generate-notes
+          if gh release view "$TAG_NAME" -R "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release upload "$TAG_NAME" "$APK" "${APK}.sha256" --clobber -R "${GITHUB_REPOSITORY}"
+            gh release edit "$TAG_NAME" \
+              -R "${GITHUB_REPOSITORY}" \
+              --title "LiteQR ${TAG_NAME} (简扫)" \
+              --draft=false \
+              --latest
+          else
+            gh release create "$TAG_NAME" \
+              "$APK" \
+              "${APK}.sha256" \
+              -R "${GITHUB_REPOSITORY}" \
+              --title "LiteQR ${TAG_NAME} (简扫)" \
+              --generate-notes \
+              --latest
+          fi
