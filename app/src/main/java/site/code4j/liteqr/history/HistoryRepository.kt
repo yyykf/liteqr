@@ -108,7 +108,7 @@ class HistoryRepository(
         }
     }
 
-    private data class PreparedRecord(
+    internal data class PreparedRecord(
         val dedupKey: String,
         val kind: HistoryKind,
         val storedRaw: String?,
@@ -126,7 +126,7 @@ class HistoryRepository(
             return digest.joinToString("") { "%02x".format(it) }
         }
 
-        private fun prepareForStorage(content: QrContent): PreparedRecord {
+        internal fun prepareForStorage(content: QrContent): PreparedRecord {
             return when (content) {
                 is QrContent.Fido -> PreparedRecord(
                     dedupKey = sha256("FIDO:${content.canonicalUpperUri}"),
