@@ -119,6 +119,7 @@ class HistoryRepository(
 
     companion object {
         private const val META_SEP = "\u001F"
+        private const val META_V2_PREFIX = "v2"
 
         internal fun sha256(input: String): String {
             val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
@@ -131,37 +132,27 @@ class HistoryRepository(
                     dedupKey = sha256("FIDO:${content.canonicalUpperUri}"),
                     kind = HistoryKind.FIDO,
                     storedRaw = null, // Never persisted to disk
-                    primaryTitle = "通行密钥请求",
+                    primaryTitle = "",
                     secondarySubtitle = content.payloadPreview,
                     metaPayload = null,
                 )
-                is QrContent.WebUrl -> {
-                    val subtitle = if (content.isHttpUnencrypted) {
-                        "未加密 · ${content.pathAndQueryPreview}"
-                    } else {
-                        content.pathAndQueryPreview
-                    }
-                    PreparedRecord(
-                        dedupKey = sha256("WEB_URL:${content.rawValue}"),
-                        kind = HistoryKind.WEB_URL,
-                        storedRaw = content.rawValue,
-                        primaryTitle = content.displayHostWithPort,
-                        secondarySubtitle = subtitle,
-                        metaPayload = null,
-                    )
-                }
+                is QrContent.WebUrl -> PreparedRecord(
+                    dedupKey = sha256("WEB_URL:${content.rawValue}"),
+                    kind = HistoryKind.WEB_URL,
+                    storedRaw = content.rawValue,
+                    primaryTitle = content.displayHostWithPort,
+                    secondarySubtitle = content.pathAndQueryPreview,
+                    metaPayload = null,
+                )
                 is QrContent.Otp -> {
-                    val title = if (content.isMigration) "验证器迁移数据" else (content.issuer ?: "二步验证密钥")
-                    val subtitle = when {
-                        content.isMigration -> "验证器导出码"
-                        !content.account.isNullOrBlank() -> content.account
-                        else -> content.parameterSummary ?: "二步验证密钥"
-                    }
                     val meta = listOf(
+                        META_V2_PREFIX,
                         content.isMigration.toString(),
-                        content.displayServiceName,
+                        content.issuer.orEmpty(),
                         content.account.orEmpty(),
-                        content.parameterSummary.orEmpty(),
+                        content.otpType.orEmpty(),
+                        content.digits?.toString().orEmpty(),
+                        content.period?.toString().orEmpty(),
                     ).joinToString(META_SEP)
                     // Never hash the raw TOTP secret into SQLite; deduplicate strictly by non-secret metadata
                     val otpDedupSource = if (content.isMigration) {
@@ -175,21 +166,15 @@ class HistoryRepository(
                         dedupKey = sha256(otpDedupSource),
                         kind = HistoryKind.OTP,
                         storedRaw = null, // Secret is NEVER stored to disk
-                        primaryTitle = title,
-                        secondarySubtitle = subtitle,
+                        primaryTitle = content.issuer.orEmpty(),
+                        secondarySubtitle = content.account.orEmpty(),
                         metaPayload = meta,
                     )
                 }
                 is QrContent.Wifi -> {
-                    val secShort = when (content.security) {
-                        QrContent.WifiSecurity.WPA -> "WPA"
-                        QrContent.WifiSecurity.WPA3 -> "WPA3"
-                        QrContent.WifiSecurity.WEP -> "WEP"
-                        QrContent.WifiSecurity.OPEN -> "开放"
-                    }
                     val meta = listOf(
                         content.ssid,
-                        content.security.displayLabel,
+                        content.security.name,
                         content.isOpen.toString(),
                         content.isHidden.toString(),
                     ).joinToString(META_SEP)
@@ -198,7 +183,7 @@ class HistoryRepository(
                         kind = HistoryKind.WIFI,
                         storedRaw = null, // Password is NEVER stored to disk
                         primaryTitle = content.ssid,
-                        secondarySubtitle = "Wi-Fi · $secShort",
+                        secondarySubtitle = content.security.name,
                         metaPayload = meta,
                     )
                 }
@@ -206,7 +191,7 @@ class HistoryRepository(
                     dedupKey = sha256("APP_LINK:${content.rawValue}"),
                     kind = HistoryKind.APP_LINK,
                     storedRaw = content.rawValue,
-                    primaryTitle = content.displayTitle,
+                    primaryTitle = content.targetLabel,
                     secondarySubtitle = content.rawValue.take(120),
                     metaPayload = null,
                 )
@@ -214,14 +199,14 @@ class HistoryRepository(
                     dedupKey = sha256("DANGEROUS:${content.rawValue}"),
                     kind = HistoryKind.DANGEROUS,
                     storedRaw = content.rawValue,
-                    primaryTitle = "文本（已禁用打开）",
+                    primaryTitle = content.scheme,
                     secondarySubtitle = content.rawValue.take(120),
                     metaPayload = null,
                 )
                 is QrContent.PlainText -> {
                     val lines = content.rawValue.lines().map { it.trim() }.filter { it.isNotEmpty() }
                     val title = lines.firstOrNull()?.take(80) ?: content.rawValue.take(80)
-                    val subtitle = lines.getOrNull(1)?.take(100) ?: "${content.rawValue.length} 字"
+                    val subtitle = lines.getOrNull(1)?.take(100).orEmpty()
                     PreparedRecord(
                         dedupKey = sha256("PLAIN_TEXT:${content.rawValue}"),
                         kind = HistoryKind.PLAIN_TEXT,
@@ -234,24 +219,56 @@ class HistoryRepository(
             }
         }
 
-        private fun decodeOtpSummary(item: HistoryItem): HistoryCardContent.OtpSummary {
+        fun decodeOtpSummary(item: HistoryItem): HistoryCardContent.OtpSummary {
             val parts = item.metaPayload?.split(META_SEP).orEmpty()
+            if (parts.firstOrNull() == META_V2_PREFIX) {
+                return HistoryCardContent.OtpSummary(
+                    isMigration = parts.getOrNull(1)?.toBooleanStrictOrNull() ?: false,
+                    issuer = parts.getOrNull(2)?.takeIf { it.isNotBlank() },
+                    account = parts.getOrNull(3)?.takeIf { it.isNotBlank() },
+                    otpType = parts.getOrNull(4)?.takeIf { it.isNotBlank() },
+                    digits = parts.getOrNull(5)?.toIntOrNull(),
+                    period = parts.getOrNull(6)?.toIntOrNull(),
+                )
+            }
+            // Backward compatibility with v1 rows stored before full i18n
+            val isMigration = parts.getOrNull(0)?.toBooleanStrictOrNull() ?: false
+            val legacyName = parts.getOrNull(1)?.takeIf {
+                it.isNotBlank() && it != "验证器迁移数据" && it != "未知服务" && it != "二步验证密钥"
+            } ?: item.primaryTitle.takeIf {
+                it.isNotBlank() && it != "验证器迁移数据" && it != "未知服务" && it != "二步验证密钥"
+            }
             return HistoryCardContent.OtpSummary(
-                isMigration = parts.getOrNull(0)?.toBooleanStrictOrNull() ?: false,
-                serviceName = parts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: item.primaryTitle,
+                isMigration = isMigration,
+                issuer = legacyName,
                 account = parts.getOrNull(2)?.takeIf { it.isNotBlank() },
-                paramSummary = parts.getOrNull(3)?.takeIf { it.isNotBlank() },
+                otpType = null,
+                digits = null,
+                period = null,
+                legacyParamSummary = parts.getOrNull(3)?.takeIf { it.isNotBlank() },
             )
         }
 
-        private fun decodeWifiSummary(item: HistoryItem): HistoryCardContent.WifiSummary {
+        fun decodeWifiSummary(item: HistoryItem): HistoryCardContent.WifiSummary {
             val parts = item.metaPayload?.split(META_SEP).orEmpty()
+            val rawSec = parts.getOrNull(1).orEmpty()
+            val security = parseWifiSecurity(rawSec)
+            val isOpen = parts.getOrNull(2)?.toBooleanStrictOrNull() ?: (security == QrContent.WifiSecurity.OPEN)
             return HistoryCardContent.WifiSummary(
                 ssid = parts.getOrNull(0)?.takeIf { it.isNotBlank() } ?: item.primaryTitle,
-                securityLabel = parts.getOrNull(1)?.takeIf { it.isNotBlank() } ?: "WPA / WPA2 / WPA3",
-                isOpen = parts.getOrNull(2)?.toBooleanStrictOrNull() ?: false,
+                security = security,
+                isOpen = isOpen,
                 isHidden = parts.getOrNull(3)?.toBooleanStrictOrNull() ?: false,
             )
+        }
+
+        private fun parseWifiSecurity(raw: String): QrContent.WifiSecurity {
+            return when {
+                raw.equals("WPA3", ignoreCase = true) -> QrContent.WifiSecurity.WPA3
+                raw.equals("WEP", ignoreCase = true) || raw.startsWith("WEP", ignoreCase = true) -> QrContent.WifiSecurity.WEP
+                raw.equals("OPEN", ignoreCase = true) || raw.contains("开放") -> QrContent.WifiSecurity.OPEN
+                else -> QrContent.WifiSecurity.WPA
+            }
         }
     }
 }

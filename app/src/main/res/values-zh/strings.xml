@@ -1,5 +1,184 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- App & entry points -->
     <string name="app_name">简扫</string>
     <string name="tile_scan_label">扫码</string>
+
+    <!-- Scanner screen -->
+    <string name="scanner_hint_align">对准二维码即可识别</string>
+    <string name="scanner_hint_zoom">太小或太远？双指放大，或点一下 1×</string>
+    <string name="scanner_camera_unavailable_title">相机暂时不可用</string>
+    <string name="scanner_camera_unavailable_desc">可能正被其他应用占用。</string>
+    <string name="scanner_action_retry">重试</string>
+    <string name="scanner_permission_needed_title">需要相机权限才能扫码</string>
+    <string name="scanner_permission_needed_desc">画面只在本机处理。本应用没有联网权限，无法上传任何内容。</string>
+    <string name="scanner_action_allow_camera">允许使用相机</string>
+    <string name="scanner_permission_denied_title">相机权限已关闭</string>
+    <string name="scanner_permission_denied_desc">请在系统设置里打开：权限 → 相机 → 仅在使用中允许</string>
+    <string name="scanner_action_open_settings">前往系统设置</string>
+    <string name="scanner_action_pick_gallery">从相册选择图片</string>
+    <string name="scanner_cd_zoom">缩放，当前 %1$s</string>
+    <string name="scanner_cd_pick_gallery">从相册选择图片</string>
+    <string name="scanner_cd_torch_on">打开手电筒</string>
+    <string name="scanner_cd_torch_off">关闭手电筒</string>
+    <string name="scanner_cd_history">历史记录</string>
+
+    <!-- History screen -->
+    <string name="history_title">历史记录</string>
+    <string name="history_cd_back">返回扫码</string>
+    <string name="history_action_clear">清空</string>
+    <string name="history_footer">仅保留最近 100 条 · 只存在本机</string>
+    <string name="history_empty_title">还没有扫码记录</string>
+    <string name="history_empty_desc">扫过的内容会自动保存在这里，最多 100 条，只存在本机。</string>
+    <string name="history_empty_action">去扫码</string>
+    <string name="history_clear_dialog_title">清空全部历史记录？</string>
+    <plurals name="history_clear_dialog_desc">
+        <item quantity="other">将删除本机保存的全部 %1$d 条记录，无法恢复。</item>
+    </plurals>
+    <string name="action_cancel">取消</string>
+    <string name="history_deleted_snackbar">已删除 1 条记录</string>
+    <string name="action_undo">撤销</string>
+    <string name="action_delete">删除</string>
+    <string name="history_bucket_today">今天</string>
+    <string name="history_bucket_yesterday">昨天</string>
+    <string name="history_bucket_last_7_days">近 7 天</string>
+    <string name="history_bucket_older">更早</string>
+    <string name="history_fido_title">通行密钥请求</string>
+    <string name="history_original_cleared">原文已清除</string>
+    <string name="history_unencrypted_prefix">未加密 · %1$s</string>
+    <string name="history_dangerous_title">文本（已禁用打开）</string>
+    <string name="history_wifi_subtitle">Wi-Fi · %1$s</string>
+    <string name="history_wifi_open_short">开放</string>
+
+    <!-- Time formatting -->
+    <string name="time_today_at">今天 %1$s</string>
+    <string name="time_yesterday_at">昨天 %1$s</string>
+    <string name="time_just_now">刚刚</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="other">%1$d 分钟前</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="other">%1$d 小时前</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="other">%1$d 天前</item>
+    </plurals>
+    <string name="sheet_scanned_at">扫描于 %1$s</string>
+
+    <!-- Result bottom sheet: common & image decode -->
+    <string name="sheet_decoding_image">正在识别图片…</string>
+    <string name="sheet_image_type">图片识别</string>
+    <string name="sheet_image_unreadable_title">无法读取这张图片</string>
+    <string name="sheet_image_unreadable_desc">图片可能已损坏、来自离线云相册或访问授权已失效，请选择本机图片重试。</string>
+    <string name="sheet_image_no_qr_title">未识别到二维码</string>
+    <string name="sheet_image_no_qr_desc">这张图片里没有找到二维码。二维码太小、被裁掉一部分或太模糊时也会识别不出来。</string>
+    <string name="sheet_action_scan_again">继续扫码</string>
+    <string name="sheet_action_close">关闭</string>
+    <string name="sheet_action_pick_another">换一张图片</string>
+    <string name="sheet_cd_delete_history">删除此条历史</string>
+    <string name="sheet_action_copied">已复制</string>
+    <string name="sheet_action_expand">展开</string>
+    <string name="sheet_action_collapse">收起</string>
+    <string name="sheet_action_view_raw">查看原文</string>
+    <string name="sheet_multi_qr_notice">图片中有 %1$d 个二维码，这里显示的是最大的一个。</string>
+
+    <!-- Result bottom sheet: FIDO / Passkey -->
+    <string name="sheet_fido_type">通行密钥（FIDO）</string>
+    <string name="sheet_fido_title">来自其他设备的通行密钥请求</string>
+    <string name="sheet_fido_no_gms">这台设备上没有可验证的 Google Play 服务组件来处理通行密钥请求。</string>
+    <string name="sheet_fido_history_stale">这是 %1$s 扫的请求。通行密钥二维码有效期很短，点了没反应的话，请在电脑上刷新二维码后重新扫。</string>
+    <string name="sheet_fido_info">只在你本人正在登录或创建通行密钥时继续。之后的蓝牙与指纹验证由系统完成。</string>
+    <string name="sheet_fido_cleared_info">这条请求的原文已清除。通行密钥二维码本来就只在短时间内有效，请在电脑上刷新后重新扫码。</string>
+    <string name="sheet_action_authorize">打开授权</string>
+    <string name="sheet_action_copy_raw">复制原文</string>
+
+    <!-- Result bottom sheet: Web URL -->
+    <string name="sheet_url_type">网页链接</string>
+    <string name="sheet_url_type_http">网页链接 · 未加密</string>
+    <string name="sheet_url_unicode_host">显示域名：%1$s</string>
+    <string name="sheet_url_no_browser">没有找到浏览器。</string>
+    <string name="sheet_url_userinfo_danger">链接里有「@」伪装：实际打开的网站是 %1$s，「@」前面的内容不是网址。</string>
+    <string name="sheet_url_idn_caution">域名包含非英文字符，可能与常见网站形近，请按上方实际域名核对。</string>
+    <string name="sheet_url_http_caution">未加密连接（HTTP），内容可能被窃看或篡改。</string>
+    <string name="sheet_url_ip_caution">直接使用 IP 地址，无法通过域名判断归属。</string>
+    <string name="sheet_action_open_link">打开链接</string>
+    <string name="sheet_action_open_anyway">仍要打开</string>
+    <string name="sheet_action_copy_link">复制链接</string>
+
+    <!-- Result bottom sheet: OTP -->
+    <string name="sheet_otp_type">二步验证密钥</string>
+    <string name="sheet_otp_migration_title">验证器迁移数据</string>
+    <string name="sheet_otp_migration_subtitle">验证器导出码</string>
+    <string name="sheet_otp_unknown_service">未知服务</string>
+    <string name="sheet_otp_param_totp">%1$s · %2$d 位 · %3$d 秒</string>
+    <string name="sheet_otp_param_other">%1$s · %2$d 位</string>
+    <string name="sheet_otp_label_account">账号</string>
+    <string name="sheet_otp_label_type">类型</string>
+    <string name="sheet_otp_label_secret">密钥</string>
+    <string name="sheet_otp_cd_hide_secret">隐藏密钥</string>
+    <string name="sheet_otp_cd_show_secret">显示密钥</string>
+    <string name="sheet_otp_copy_full_uri">复制完整链接</string>
+    <string name="sheet_otp_no_app">没有找到验证器应用。可以复制密钥后手动添加。</string>
+    <string name="sheet_otp_caution">密钥相当于账号的第二把钥匙，不要截图或发给别人。</string>
+    <string name="sheet_otp_history_redacted">出于安全考虑，密钥没有保存。需要时请重新扫码。</string>
+    <string name="sheet_action_add_authenticator">添加到验证器</string>
+    <string name="sheet_action_open_authenticator">打开验证器</string>
+    <string name="sheet_action_copy_secret">复制密钥</string>
+
+    <!-- Result bottom sheet: Wi-Fi -->
+    <string name="sheet_wifi_type">Wi-Fi 网络</string>
+    <string name="sheet_wifi_type_open">Wi-Fi 网络 · 开放</string>
+    <string name="sheet_wifi_label_security">加密</string>
+    <string name="sheet_wifi_label_password">密码</string>
+    <string name="sheet_wifi_label_hidden">隐藏网络</string>
+    <string name="sheet_wifi_hidden_yes">是</string>
+    <string name="sheet_wifi_security_wpa">WPA / WPA2 / WPA3</string>
+    <string name="sheet_wifi_security_wpa3">WPA3</string>
+    <string name="sheet_wifi_security_wep">WEP（不安全）</string>
+    <string name="sheet_wifi_security_open">开放网络</string>
+    <string name="sheet_wifi_cd_copy_ssid">复制网络名称</string>
+    <string name="sheet_wifi_cd_hide_password">隐藏密码</string>
+    <string name="sheet_wifi_cd_show_password">显示密码</string>
+    <string name="sheet_wifi_open_caution">开放网络不加密，注意不要传输敏感内容。</string>
+    <string name="sheet_wifi_secured_info">复制密码后，到 WLAN 设置里选择此网络并粘贴。</string>
+    <string name="sheet_wifi_history_open_info">可在 WLAN 设置里连接此开放网络。</string>
+    <string name="sheet_wifi_history_redacted">出于安全考虑，密码没有保存。需要时请重新扫码。</string>
+    <string name="sheet_action_open_wifi_settings">打开 WLAN 设置</string>
+    <string name="sheet_action_wifi_settings_short">打开 WLAN 设置</string>
+    <string name="sheet_action_copy_ssid">复制名称</string>
+    <string name="sheet_action_copy_password">复制密码</string>
+
+    <!-- Result bottom sheet: App link, Dangerous, PlainText -->
+    <string name="sheet_app_link_type">应用链接</string>
+    <string name="sheet_app_link_geo_title">地图位置 · %1$s</string>
+    <string name="sheet_app_link_generic_title">%1$s 链接</string>
+    <string name="sheet_app_link_no_app">没有找到可以打开此链接的应用。可以先复制，装好对应应用后再试。</string>
+    <string name="sheet_app_link_info">将交给系统里能处理 %1$s: 的应用打开。</string>
+    <string name="sheet_action_open_dialer">打开拨号盘</string>
+    <string name="sheet_action_write_email">写邮件</string>
+    <string name="sheet_action_send_sms">写短信</string>
+    <string name="sheet_action_open_maps">打开地图</string>
+    <string name="sheet_action_open_other_app">用其他应用打开</string>
+    <string name="sheet_action_open">打开</string>
+
+    <string name="sheet_dangerous_type">文本 · 已禁用打开</string>
+    <string name="sheet_dangerous_title">%1$s: 内容</string>
+    <string name="sheet_dangerous_desc">这段内容使用了 %1$s: 协议。这类链接可能读取本机文件或执行脚本，所以只能查看和复制，不提供打开。</string>
+    <string name="sheet_action_copy_content">复制内容</string>
+
+    <plurals name="sheet_plain_text_type">
+        <item quantity="other">纯文本 · %1$d 字</item>
+    </plurals>
+    <plurals name="history_plain_text_chars">
+        <item quantity="other">%1$d 字</item>
+    </plurals>
+    <string name="sheet_action_copy_text">复制文本</string>
+
+    <!-- Clipboard labels -->
+    <string name="clip_label_qr_content">二维码内容</string>
+    <string name="clip_label_qr_text">二维码文本</string>
+    <string name="clip_label_web_link">网页链接</string>
+    <string name="clip_label_otp_uri">OTP 链接</string>
+    <string name="clip_label_wifi_ssid">Wi-Fi 名称</string>
+    <string name="clip_label_wifi_password">Wi-Fi 密码</string>
 </resources>

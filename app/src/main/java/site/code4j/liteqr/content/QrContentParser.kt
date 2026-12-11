@@ -358,7 +358,7 @@ object QrContentParser {
             "geo" -> {
                 val coords = rest.substringBefore('?').trim()
                 if (coords.isEmpty()) QrContent.PlainText(raw)
-                else QrContent.AppLink(raw, scheme, QrContent.AppLinkKind.GEO, "地图位置 · $coords")
+                else QrContent.AppLink(raw, scheme, QrContent.AppLinkKind.GEO, coords)
             }
             else -> {
                 if (!rest.startsWith("//") && !rest.startsWith("/")) {
@@ -368,7 +368,7 @@ object QrContentParser {
                     rawValue = raw,
                     scheme = scheme,
                     kind = QrContent.AppLinkKind.GENERIC,
-                    displayTitle = "$scheme 链接",
+                    targetLabel = scheme,
                 )
             }
         }

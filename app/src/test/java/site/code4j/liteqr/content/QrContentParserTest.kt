@@ -117,7 +117,9 @@ class QrContentParserTest {
         assertEquals("GitHub", totp.issuer)
         assertEquals("alice@example.com", totp.account)
         assertEquals("JBSWY3DPEHPK3PXP", totp.secret)
-        assertEquals("TOTP · 6 位 · 30 秒", totp.parameterSummary)
+        assertEquals("totp", totp.otpType)
+        assertEquals(6, totp.digits)
+        assertEquals(30, totp.period)
 
         // Real-world services often emit unencoded spaces and '+' in otpauth labels/issuers
         val withSpaces = QrContentParser.parse(
@@ -162,15 +164,20 @@ class QrContentParserTest {
     fun `parses common and custom app links while keeping bare domains as plain text`() {
         val tel = QrContentParser.parse("tel:+8613800138000") as QrContent.AppLink
         assertEquals(QrContent.AppLinkKind.TEL, tel.kind)
-        assertEquals("+8613800138000", tel.displayTitle)
+        assertEquals("+8613800138000", tel.targetLabel)
 
         val mail = QrContentParser.parse("mailto:alice+qr@example.com?subject=hello") as QrContent.AppLink
         assertEquals(QrContent.AppLinkKind.MAILTO, mail.kind)
-        assertEquals("alice+qr@example.com", mail.displayTitle)
+        assertEquals("alice+qr@example.com", mail.targetLabel)
+
+        val geo = QrContentParser.parse("geo:37.7749,-122.4194?q=SF") as QrContent.AppLink
+        assertEquals(QrContent.AppLinkKind.GEO, geo.kind)
+        assertEquals("37.7749,-122.4194", geo.targetLabel)
 
         val weixin = QrContentParser.parse("weixin://dl/business/?t=abc") as QrContent.AppLink
         assertEquals(QrContent.AppLinkKind.GENERIC, weixin.kind)
         assertEquals("weixin", weixin.scheme)
+        assertEquals("weixin", weixin.targetLabel)
 
         // Bare domain without scheme stays PlainText per UI spec §5.4.7
         assertTrue(QrContentParser.parse("www.example.com") is QrContent.PlainText)

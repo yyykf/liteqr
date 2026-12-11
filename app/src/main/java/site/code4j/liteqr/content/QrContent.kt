@@ -42,31 +42,15 @@ sealed interface QrContent {
         val period: Int?,
         val algorithm: String?,
     ) : QrContent {
-        val displayServiceName: String
-            get() = when {
-                isMigration -> "验证器迁移数据"
-                !issuer.isNullOrBlank() -> issuer
-                else -> "未知服务"
-            }
-
-        val parameterSummary: String?
-            get() {
-                if (isMigration) return null
-                val typeLabel = (otpType ?: "totp").uppercase()
-                val digitLabel = "${digits ?: 6} 位"
-                return if (typeLabel == "TOTP") {
-                    "$typeLabel · $digitLabel · ${period ?: 30} 秒"
-                } else {
-                    "$typeLabel · $digitLabel"
-                }
-            }
+        val effectiveOtpType: String
+            get() = (otpType ?: "totp").uppercase()
     }
 
-    enum class WifiSecurity(val displayLabel: String) {
-        WPA("WPA / WPA2 / WPA3"),
-        WPA3("WPA3"),
-        WEP("WEP（不安全）"),
-        OPEN("开放网络"),
+    enum class WifiSecurity {
+        WPA,
+        WPA3,
+        WEP,
+        OPEN,
     }
 
     data class Wifi(
@@ -92,7 +76,7 @@ sealed interface QrContent {
         override val rawValue: String,
         val scheme: String,
         val kind: AppLinkKind,
-        val displayTitle: String,
+        val targetLabel: String,
     ) : QrContent
 
     data class Dangerous(

@@ -1,5 +1,6 @@
 package site.code4j.liteqr.ui.sheet
 
+import android.content.Context
 import android.os.SystemClock
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
@@ -52,6 +53,8 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -84,6 +87,12 @@ private enum class NoticeLevel {
 private data class NoticeBanner(
     val level: NoticeLevel,
     val message: String,
+)
+
+private data class CopyButtonState(
+    val label: String,
+    val isCopied: Boolean,
+    val trigger: () -> Unit,
 )
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -210,8 +219,9 @@ private fun rememberCopyButtonState(
     defaultLabel: String,
     openedAtUptimeMs: Long,
     onCopy: () -> Unit,
-): Pair<String, () -> Unit> {
+): CopyButtonState {
     var copied by remember(defaultLabel) { mutableStateOf(false) }
+    val copiedLabel = stringResource(R.string.sheet_action_copied)
     val scope = rememberCoroutineScope()
     val trigger = {
         guardTap(openedAtUptimeMs) {
@@ -223,7 +233,11 @@ private fun rememberCopyButtonState(
             }
         }
     }
-    return (if (copied) "已复制" else defaultLabel) to trigger
+    return CopyButtonState(
+        label = if (copied) copiedLabel else defaultLabel,
+        isCopied = copied,
+        trigger = trigger,
+    )
 }
 
 @Composable
@@ -241,7 +255,7 @@ private fun DecodingImageContent() {
         )
         Spacer(modifier = Modifier.width(14.dp))
         Text(
-            text = "正在识别图片…",
+            text = stringResource(R.string.sheet_decoding_image),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -256,19 +270,19 @@ private fun ImageErrorContent(
 ) {
     CardHeader(
         iconRes = R.drawable.ic_image_search,
-        typeLabel = "图片识别",
-        title = if (state.unreadable) "无法读取这张图片" else "未识别到二维码",
+        typeLabel = stringResource(R.string.sheet_image_type),
+        title = stringResource(
+            if (state.unreadable) R.string.sheet_image_unreadable_title else R.string.sheet_image_no_qr_title,
+        ),
         subtitle = null,
         isDanger = false,
         trailingAction = null,
     )
     Spacer(modifier = Modifier.height(16.dp))
     Text(
-        text = if (state.unreadable) {
-            "图片可能已损坏、来自离线云相册或访问授权已失效，请选择本机图片重试。"
-        } else {
-            "这张图片里没有找到二维码。二维码太小、被裁掉一部分或太模糊时也会识别不出来。"
-        },
+        text = stringResource(
+            if (state.unreadable) R.string.sheet_image_unreadable_desc else R.string.sheet_image_no_qr_desc,
+        ),
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
@@ -279,7 +293,7 @@ private fun ImageErrorContent(
             .fillMaxWidth()
             .height(56.dp),
     ) {
-        Text(text = "继续扫码", style = MaterialTheme.typography.labelLarge)
+        Text(text = stringResource(R.string.sheet_action_scan_again), style = MaterialTheme.typography.labelLarge)
     }
     Spacer(modifier = Modifier.height(12.dp))
     FilledTonalButton(
@@ -288,7 +302,7 @@ private fun ImageErrorContent(
             .fillMaxWidth()
             .height(48.dp),
     ) {
-        Text(text = "换一张图片", style = MaterialTheme.typography.labelLarge)
+        Text(text = stringResource(R.string.sheet_action_pick_another), style = MaterialTheme.typography.labelLarge)
     }
 }
 
@@ -303,16 +317,18 @@ private fun ColumnScope.ScannedContentBody(
 ) {
     val context = LocalContext.current
     val content = state.content
-    val dismissLabel = if (state.fromHistory) "关闭" else "继续扫码"
+    val dismissLabel = stringResource(
+        if (state.fromHistory) R.string.sheet_action_close else R.string.sheet_action_scan_again,
+    )
     val historyTimestamp = state.historyItem?.takeIf { state.fromHistory }?.let {
-        "扫描于 ${TimeFormatters.formatDetailTimestamp(context, it.scannedAtMillis)}"
+        stringResource(R.string.sheet_scanned_at, TimeFormatters.formatDetailTimestamp(context, it.scannedAtMillis))
     }
     val deleteIcon: (@Composable () -> Unit)? = state.historyItem?.takeIf { state.fromHistory }?.let { item ->
         {
             IconButton(onClick = { guardTap(state.openedAtUptimeMs) { onDeleteHistoryItem(item) } }) {
                 Icon(
                     painter = painterResource(R.drawable.ic_delete),
-                    contentDescription = "删除此条历史",
+                    contentDescription = stringResource(R.string.sheet_cd_delete_history),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(22.dp),
                 )
@@ -333,8 +349,8 @@ private fun ColumnScope.ScannedContentBody(
             is QrContent.Fido -> {
                 CardHeader(
                     iconRes = R.drawable.ic_passkey,
-                    typeLabel = "通行密钥（FIDO）",
-                    title = "来自其他设备的通行密钥请求",
+                    typeLabel = stringResource(R.string.sheet_fido_type),
+                    title = stringResource(R.string.sheet_fido_title),
                     subtitle = historyTimestamp,
                     isDanger = false,
                     trailingAction = deleteIcon,
@@ -355,7 +371,7 @@ private fun ColumnScope.ScannedContentBody(
                                 modifier = Modifier.weight(1f),
                             )
                             TextButton(onClick = { rawExpanded = true }) {
-                                Text(text = "查看原文")
+                                Text(text = stringResource(R.string.sheet_action_view_raw))
                             }
                         }
                     } else {
@@ -368,7 +384,7 @@ private fun ColumnScope.ScannedContentBody(
                         }
                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
                             TextButton(onClick = { rawExpanded = false }) {
-                                Text(text = "收起")
+                                Text(text = stringResource(R.string.sheet_action_collapse))
                             }
                         }
                     }
@@ -378,7 +394,7 @@ private fun ColumnScope.ScannedContentBody(
                     NoticeRow(
                         NoticeBanner(
                             NoticeLevel.INFO,
-                            "图片中有 ${state.multiQrCount} 个二维码，这里显示的是最大的一个。",
+                            stringResource(R.string.sheet_multi_qr_notice, state.multiQrCount),
                         ),
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -387,16 +403,16 @@ private fun ColumnScope.ScannedContentBody(
                     NoticeRow(
                         NoticeBanner(
                             NoticeLevel.INFO,
-                            "这台设备上没有可验证的 Google Play 服务组件来处理通行密钥请求。",
+                            stringResource(R.string.sheet_fido_no_gms),
                         ),
                     )
                 } else {
                     if (state.fromHistory && state.historyItem != null) {
-                        val rel = TimeFormatters.formatRelativeAge(state.historyItem.scannedAtMillis)
+                        val rel = TimeFormatters.formatRelativeAge(context, state.historyItem.scannedAtMillis)
                         NoticeRow(
                             NoticeBanner(
                                 NoticeLevel.CAUTION,
-                                "这是 $rel 扫的请求。通行密钥二维码有效期很短，点了没反应的话，请在电脑上刷新二维码后重新扫。",
+                                stringResource(R.string.sheet_fido_history_stale, rel),
                             ),
                         )
                         Spacer(modifier = Modifier.height(8.dp))
@@ -404,14 +420,16 @@ private fun ColumnScope.ScannedContentBody(
                     NoticeRow(
                         NoticeBanner(
                             NoticeLevel.INFO,
-                            "只在你本人正在登录或创建通行密钥时继续。之后的蓝牙与指纹验证由系统完成。",
+                            stringResource(R.string.sheet_fido_info),
                         ),
                     )
                 }
             }
 
             is QrContent.WebUrl -> {
-                val typeLabel = if (content.isHttpUnencrypted) "网页链接 · 未加密" else "网页链接"
+                val typeLabel = stringResource(
+                    if (content.isHttpUnencrypted) R.string.sheet_url_type_http else R.string.sheet_url_type,
+                )
                 val nonDefaultPort = content.port?.takeUnless {
                     (content.scheme == "http" && it == 80) || (content.scheme == "https" && it == 443)
                 }
@@ -425,7 +443,7 @@ private fun ColumnScope.ScannedContentBody(
                         )
                     },
                     subtitle = listOfNotNull(
-                        content.unicodeHost?.let { "显示域名：$it" },
+                        content.unicodeHost?.let { stringResource(R.string.sheet_url_unicode_host, it) },
                         historyTimestamp,
                     ).joinToString(" · ").ifBlank { null },
                     isDanger = false,
@@ -447,7 +465,7 @@ private fun ColumnScope.ScannedContentBody(
                         onToggleExpanded = { rawExpanded = !rawExpanded },
                     )
                 }
-                val banners = buildWebUrlBanners(content, state.multiQrCount, state.noAppFound)
+                val banners = buildWebUrlBanners(context, content, state.multiQrCount, state.noAppFound)
                 if (banners.isNotEmpty()) {
                     Spacer(modifier = Modifier.height(12.dp))
                     banners.forEachIndexed { idx, banner ->
@@ -458,29 +476,40 @@ private fun ColumnScope.ScannedContentBody(
             }
 
             is QrContent.Otp -> {
+                val serviceTitle = when {
+                    content.isMigration -> stringResource(R.string.sheet_otp_migration_title)
+                    !content.issuer.isNullOrBlank() -> content.issuer
+                    else -> stringResource(R.string.sheet_otp_unknown_service)
+                }
+                val otpParamSummary = if (content.isMigration) {
+                    null
+                } else {
+                    formatOtpParamSummary(content.effectiveOtpType, content.digits ?: 6, content.period ?: 30)
+                }
                 CardHeader(
                     iconRes = R.drawable.ic_encrypted,
-                    typeLabel = "二步验证密钥",
-                    title = content.displayServiceName,
+                    typeLabel = stringResource(R.string.sheet_otp_type),
+                    title = serviceTitle,
                     subtitle = historyTimestamp,
                     isDanger = false,
                     trailingAction = deleteIcon,
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 if (!content.isMigration) {
-                    val (copyFullLabel, triggerCopyFull) = rememberCopyButtonState(
-                        defaultLabel = "复制完整链接",
+                    val otpClipLabel = stringResource(R.string.clip_label_otp_uri)
+                    val copyFullState = rememberCopyButtonState(
+                        defaultLabel = stringResource(R.string.sheet_otp_copy_full_uri),
                         openedAtUptimeMs = state.openedAtUptimeMs,
                     ) {
-                        onCopyText("OTP 链接", content.rawValue, true)
+                        onCopyText(otpClipLabel, content.rawValue, true)
                     }
                     ContentBox {
                         content.account?.let {
-                            KeyValueRow(label = "账号", value = it)
+                            KeyValueRow(label = stringResource(R.string.sheet_otp_label_account), value = it)
                             Spacer(modifier = Modifier.height(8.dp))
                         }
-                        content.parameterSummary?.let {
-                            KeyValueRow(label = "类型", value = it)
+                        otpParamSummary?.let {
+                            KeyValueRow(label = stringResource(R.string.sheet_otp_label_type), value = it)
                             Spacer(modifier = Modifier.height(8.dp))
                         }
                         val secret = content.secret.orEmpty()
@@ -489,10 +518,10 @@ private fun ColumnScope.ScannedContentBody(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "密钥",
+                                text = stringResource(R.string.sheet_otp_label_secret),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(64.dp),
+                                modifier = Modifier.width(80.dp),
                             )
                             Text(
                                 text = if (secretVisible) groupByFour(secret) else "•••• •••• •••• ••••",
@@ -505,15 +534,17 @@ private fun ColumnScope.ScannedContentBody(
                                     painter = painterResource(
                                         if (secretVisible) R.drawable.ic_visibility_off else R.drawable.ic_visibility,
                                     ),
-                                    contentDescription = if (secretVisible) "隐藏密钥" else "显示密钥",
+                                    contentDescription = stringResource(
+                                        if (secretVisible) R.string.sheet_otp_cd_hide_secret else R.string.sheet_otp_cd_show_secret,
+                                    ),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
                         }
                         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                            TextButton(onClick = triggerCopyFull) {
-                                Text(text = copyFullLabel)
+                            TextButton(onClick = copyFullState.trigger) {
+                                Text(text = copyFullState.label)
                             }
                         }
                     }
@@ -523,7 +554,7 @@ private fun ColumnScope.ScannedContentBody(
                     NoticeRow(
                         NoticeBanner(
                             NoticeLevel.INFO,
-                            "图片中有 ${state.multiQrCount} 个二维码，这里显示的是最大的一个。",
+                            stringResource(R.string.sheet_multi_qr_notice, state.multiQrCount),
                         ),
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -532,40 +563,41 @@ private fun ColumnScope.ScannedContentBody(
                     NoticeRow(
                         NoticeBanner(
                             NoticeLevel.INFO,
-                            "没有找到验证器应用。可以复制密钥后手动添加。",
+                            stringResource(R.string.sheet_otp_no_app),
                         ),
                     )
                 } else {
                     NoticeRow(
                         NoticeBanner(
                             NoticeLevel.CAUTION,
-                            "密钥相当于账号的第二把钥匙，不要截图或发给别人。",
+                            stringResource(R.string.sheet_otp_caution),
                         ),
                     )
                 }
             }
 
             is QrContent.Wifi -> {
-                val (copySsidLabel, triggerCopySsid) = rememberCopyButtonState(
-                    defaultLabel = "复制名称",
+                val ssidClipLabel = stringResource(R.string.clip_label_wifi_ssid)
+                val copySsidState = rememberCopyButtonState(
+                    defaultLabel = stringResource(R.string.sheet_action_copy_ssid),
                     openedAtUptimeMs = state.openedAtUptimeMs,
                 ) {
-                    onCopyText("Wi-Fi 名称", content.ssid, false)
+                    onCopyText(ssidClipLabel, content.ssid, false)
                 }
                 val wifiTrailing: @Composable () -> Unit = {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        if (copySsidLabel == "已复制") {
+                        if (copySsidState.isCopied) {
                             Text(
-                                text = "已复制",
+                                text = copySsidState.label,
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.primary,
                                 modifier = Modifier.padding(end = 4.dp),
                             )
                         } else {
-                            IconButton(onClick = triggerCopySsid) {
+                            IconButton(onClick = copySsidState.trigger) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_content_copy),
-                                    contentDescription = "复制网络名称",
+                                    contentDescription = stringResource(R.string.sheet_wifi_cd_copy_ssid),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -576,7 +608,9 @@ private fun ColumnScope.ScannedContentBody(
                 }
                 CardHeader(
                     iconRes = R.drawable.ic_wifi,
-                    typeLabel = if (content.isOpen) "Wi-Fi 网络 · 开放" else "Wi-Fi 网络",
+                    typeLabel = stringResource(
+                        if (content.isOpen) R.string.sheet_wifi_type_open else R.string.sheet_wifi_type,
+                    ),
                     title = content.ssid,
                     subtitle = historyTimestamp,
                     isDanger = false,
@@ -584,7 +618,10 @@ private fun ColumnScope.ScannedContentBody(
                 )
                 Spacer(modifier = Modifier.height(16.dp))
                 ContentBox {
-                    KeyValueRow(label = "加密", value = content.security.displayLabel)
+                    KeyValueRow(
+                        label = stringResource(R.string.sheet_wifi_label_security),
+                        value = wifiSecurityLabel(content.security),
+                    )
                     if (!content.isOpen) {
                         Spacer(modifier = Modifier.height(8.dp))
                         val pwd = content.password.orEmpty()
@@ -593,10 +630,10 @@ private fun ColumnScope.ScannedContentBody(
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
                             Text(
-                                text = "密码",
+                                text = stringResource(R.string.sheet_wifi_label_password),
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.width(64.dp),
+                                modifier = Modifier.width(80.dp),
                             )
                             Text(
                                 text = if (secretVisible) pwd else "•".repeat(pwd.length.coerceIn(8, 16)),
@@ -609,7 +646,9 @@ private fun ColumnScope.ScannedContentBody(
                                     painter = painterResource(
                                         if (secretVisible) R.drawable.ic_visibility_off else R.drawable.ic_visibility,
                                     ),
-                                    contentDescription = if (secretVisible) "隐藏密码" else "显示密码",
+                                    contentDescription = stringResource(
+                                        if (secretVisible) R.string.sheet_wifi_cd_hide_password else R.string.sheet_wifi_cd_show_password,
+                                    ),
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                     modifier = Modifier.size(20.dp),
                                 )
@@ -618,7 +657,10 @@ private fun ColumnScope.ScannedContentBody(
                     }
                     if (content.isHidden) {
                         Spacer(modifier = Modifier.height(8.dp))
-                        KeyValueRow(label = "隐藏网络", value = "是")
+                        KeyValueRow(
+                            label = stringResource(R.string.sheet_wifi_label_hidden),
+                            value = stringResource(R.string.sheet_wifi_hidden_yes),
+                        )
                     }
                 }
                 Spacer(modifier = Modifier.height(12.dp))
@@ -626,7 +668,7 @@ private fun ColumnScope.ScannedContentBody(
                     NoticeRow(
                         NoticeBanner(
                             NoticeLevel.INFO,
-                            "图片中有 ${state.multiQrCount} 个二维码，这里显示的是最大的一个。",
+                            stringResource(R.string.sheet_multi_qr_notice, state.multiQrCount),
                         ),
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -635,24 +677,29 @@ private fun ColumnScope.ScannedContentBody(
                     NoticeRow(
                         NoticeBanner(
                             NoticeLevel.CAUTION,
-                            "开放网络不加密，注意不要传输敏感内容。",
+                            stringResource(R.string.sheet_wifi_open_caution),
                         ),
                     )
                 } else {
                     NoticeRow(
                         NoticeBanner(
                             NoticeLevel.INFO,
-                            "复制密码后，到 WLAN 设置里选择此网络并粘贴。",
+                            stringResource(R.string.sheet_wifi_secured_info),
                         ),
                     )
                 }
             }
 
             is QrContent.AppLink -> {
+                val appLinkTitle = when (content.kind) {
+                    QrContent.AppLinkKind.GEO -> stringResource(R.string.sheet_app_link_geo_title, content.targetLabel)
+                    QrContent.AppLinkKind.GENERIC -> stringResource(R.string.sheet_app_link_generic_title, content.scheme)
+                    else -> content.targetLabel
+                }
                 CardHeader(
                     iconRes = R.drawable.ic_open_in_new,
-                    typeLabel = "应用链接",
-                    title = content.displayTitle,
+                    typeLabel = stringResource(R.string.sheet_app_link_type),
+                    title = appLinkTitle,
                     subtitle = historyTimestamp,
                     isDanger = false,
                     trailingAction = deleteIcon,
@@ -673,7 +720,7 @@ private fun ColumnScope.ScannedContentBody(
                     NoticeRow(
                         NoticeBanner(
                             NoticeLevel.INFO,
-                            "图片中有 ${state.multiQrCount} 个二维码，这里显示的是最大的一个。",
+                            stringResource(R.string.sheet_multi_qr_notice, state.multiQrCount),
                         ),
                     )
                     Spacer(modifier = Modifier.height(8.dp))
@@ -682,14 +729,14 @@ private fun ColumnScope.ScannedContentBody(
                     NoticeRow(
                         NoticeBanner(
                             NoticeLevel.INFO,
-                            "没有找到可以打开此链接的应用。可以先复制，装好对应应用后再试。",
+                            stringResource(R.string.sheet_app_link_no_app),
                         ),
                     )
                 } else {
                     NoticeRow(
                         NoticeBanner(
                             NoticeLevel.INFO,
-                            "将交给系统里能处理 ${content.scheme}: 的应用打开。",
+                            stringResource(R.string.sheet_app_link_info, content.scheme),
                         ),
                     )
                 }
@@ -698,8 +745,8 @@ private fun ColumnScope.ScannedContentBody(
             is QrContent.Dangerous -> {
                 CardHeader(
                     iconRes = R.drawable.ic_block,
-                    typeLabel = "文本 · 已禁用打开",
-                    title = "${content.scheme}: 内容",
+                    typeLabel = stringResource(R.string.sheet_dangerous_type),
+                    title = stringResource(R.string.sheet_dangerous_title, content.scheme),
                     subtitle = historyTimestamp,
                     isDanger = true,
                     trailingAction = deleteIcon,
@@ -719,7 +766,7 @@ private fun ColumnScope.ScannedContentBody(
                 NoticeRow(
                     NoticeBanner(
                         NoticeLevel.DANGER,
-                        "这段内容使用了 ${content.scheme}: 协议。这类链接可能读取本机文件或执行脚本，所以只能查看和复制，不提供打开。",
+                        stringResource(R.string.sheet_dangerous_desc, content.scheme),
                     ),
                 )
             }
@@ -727,7 +774,11 @@ private fun ColumnScope.ScannedContentBody(
             is QrContent.PlainText -> {
                 CardHeader(
                     iconRes = R.drawable.ic_notes,
-                    typeLabel = "纯文本 · ${content.rawValue.length} 字",
+                    typeLabel = pluralStringResource(
+                        R.plurals.sheet_plain_text_type,
+                        content.rawValue.length,
+                        content.rawValue.length,
+                    ),
                     title = null,
                     subtitle = historyTimestamp,
                     isDanger = false,
@@ -749,7 +800,7 @@ private fun ColumnScope.ScannedContentBody(
                     NoticeRow(
                         NoticeBanner(
                             NoticeLevel.INFO,
-                            "图片中有 ${state.multiQrCount} 个二维码，这里显示的是最大的一个。",
+                            stringResource(R.string.sheet_multi_qr_notice, state.multiQrCount),
                         ),
                     )
                 }
@@ -785,30 +836,32 @@ private fun ActionButtonsArea(
     when {
         // Dangerous scheme: NEVER show Filled primary button
         content is QrContent.Dangerous -> {
-            val (copyLabel, triggerCopy) = rememberCopyButtonState("复制内容", openedAt) {
-                onCopyText("二维码内容", content.rawValue, false)
+            val clipLabel = stringResource(R.string.clip_label_qr_content)
+            val copyState = rememberCopyButtonState(stringResource(R.string.sheet_action_copy_content), openedAt) {
+                onCopyText(clipLabel, content.rawValue, false)
             }
             SecondaryButtonsRow(
                 stack = stackSecondary,
-                leftLabel = copyLabel,
-                onLeftClick = triggerCopy,
+                leftLabel = copyState.label,
+                onLeftClick = copyState.trigger,
                 rightLabel = dismissLabel,
                 onRightClick = onDismiss,
             )
         }
 
-        // PlainText: Filled "复制文本" + full-width Outlined dismiss
+        // PlainText: Filled copy + full-width Outlined dismiss
         content is QrContent.PlainText -> {
-            val (copyLabel, triggerCopy) = rememberCopyButtonState("复制文本", openedAt) {
-                onCopyText("二维码文本", content.rawValue, false)
+            val clipLabel = stringResource(R.string.clip_label_qr_text)
+            val copyState = rememberCopyButtonState(stringResource(R.string.sheet_action_copy_text), openedAt) {
+                onCopyText(clipLabel, content.rawValue, false)
             }
             Button(
-                onClick = triggerCopy,
+                onClick = copyState.trigger,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(56.dp),
             ) {
-                Text(text = copyLabel, style = MaterialTheme.typography.labelLarge)
+                Text(text = copyState.label, style = MaterialTheme.typography.labelLarge)
             }
             Spacer(modifier = Modifier.height(12.dp))
             OutlinedButton(
@@ -824,30 +877,35 @@ private fun ActionButtonsArea(
         // In-place No-App fallback: promote Copy (keep Tonal without Filled if danger banner is present)
         state.noAppFound -> {
             val hasDangerBanner = content is QrContent.WebUrl && content.hasUserInfo
-            val (copyDefault, copyPayload, sensitive) = when (content) {
-                is QrContent.Fido -> Triple("复制原文", content.rawValue, true)
-                is QrContent.Otp -> Triple("复制密钥", content.secret ?: content.rawValue, true)
-                else -> Triple("复制链接", content.rawValue, false)
+            val copyDefault = when (content) {
+                is QrContent.Fido -> stringResource(R.string.sheet_action_copy_raw)
+                is QrContent.Otp -> stringResource(R.string.sheet_action_copy_secret)
+                else -> stringResource(R.string.sheet_action_copy_link)
             }
-            val (copyLabel, triggerCopy) = rememberCopyButtonState(copyDefault, openedAt) {
+            val (copyPayload, sensitive) = when (content) {
+                is QrContent.Fido -> content.rawValue to true
+                is QrContent.Otp -> (content.secret ?: content.rawValue) to true
+                else -> content.rawValue to false
+            }
+            val copyState = rememberCopyButtonState(copyDefault, openedAt) {
                 onCopyText(copyDefault, copyPayload, sensitive)
             }
             if (hasDangerBanner) {
                 SecondaryButtonsRow(
                     stack = stackSecondary,
-                    leftLabel = copyLabel,
-                    onLeftClick = triggerCopy,
+                    leftLabel = copyState.label,
+                    onLeftClick = copyState.trigger,
                     rightLabel = dismissLabel,
                     onRightClick = onDismiss,
                 )
             } else {
                 Button(
-                    onClick = triggerCopy,
+                    onClick = copyState.trigger,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
                 ) {
-                    Text(text = copyLabel, style = MaterialTheme.typography.labelLarge)
+                    Text(text = copyState.label, style = MaterialTheme.typography.labelLarge)
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 OutlinedButton(
@@ -861,10 +919,11 @@ private fun ActionButtonsArea(
             }
         }
 
-        // WebUrl with @ userinfo spoofing: demote primary to Tonal "仍要打开", NO Filled button
+        // WebUrl with @ userinfo spoofing: demote primary to Tonal "Open anyway", NO Filled button
         content is QrContent.WebUrl && content.hasUserInfo -> {
-            val (copyLabel, triggerCopy) = rememberCopyButtonState("复制链接", openedAt) {
-                onCopyText("网页链接", content.rawValue, false)
+            val clipLabel = stringResource(R.string.clip_label_web_link)
+            val copyState = rememberCopyButtonState(stringResource(R.string.sheet_action_copy_link), openedAt) {
+                onCopyText(clipLabel, content.rawValue, false)
             }
             FilledTonalButton(
                 onClick = onPrimaryAction,
@@ -872,13 +931,13 @@ private fun ActionButtonsArea(
                     .fillMaxWidth()
                     .height(56.dp),
             ) {
-                Text(text = "仍要打开", style = MaterialTheme.typography.labelLarge)
+                Text(text = stringResource(R.string.sheet_action_open_anyway), style = MaterialTheme.typography.labelLarge)
             }
             Spacer(modifier = Modifier.height(12.dp))
             SecondaryButtonsRow(
                 stack = stackSecondary,
-                leftLabel = copyLabel,
-                onLeftClick = triggerCopy,
+                leftLabel = copyState.label,
+                onLeftClick = copyState.trigger,
                 rightLabel = dismissLabel,
                 onRightClick = onDismiss,
             )
@@ -887,8 +946,9 @@ private fun ActionButtonsArea(
         // Wi-Fi secured vs open
         content is QrContent.Wifi -> {
             if (content.isOpen) {
-                val (copySsidLabel, triggerCopySsid) = rememberCopyButtonState("复制名称", openedAt) {
-                    onCopyText("Wi-Fi 名称", content.ssid, false)
+                val ssidClipLabel = stringResource(R.string.clip_label_wifi_ssid)
+                val copySsidState = rememberCopyButtonState(stringResource(R.string.sheet_action_copy_ssid), openedAt) {
+                    onCopyText(ssidClipLabel, content.ssid, false)
                 }
                 Button(
                     onClick = onOpenWifiSettings,
@@ -896,32 +956,33 @@ private fun ActionButtonsArea(
                         .fillMaxWidth()
                         .height(56.dp),
                 ) {
-                    Text(text = "打开 WLAN 设置", style = MaterialTheme.typography.labelLarge)
+                    Text(text = stringResource(R.string.sheet_action_open_wifi_settings), style = MaterialTheme.typography.labelLarge)
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 SecondaryButtonsRow(
                     stack = stackSecondary,
-                    leftLabel = copySsidLabel,
-                    onLeftClick = triggerCopySsid,
+                    leftLabel = copySsidState.label,
+                    onLeftClick = copySsidState.trigger,
                     rightLabel = dismissLabel,
                     onRightClick = onDismiss,
                 )
             } else {
-                val (copyPwdLabel, triggerCopyPwd) = rememberCopyButtonState("复制密码", openedAt) {
-                    onCopyText("Wi-Fi 密码", content.password.orEmpty(), true)
+                val pwdClipLabel = stringResource(R.string.clip_label_wifi_password)
+                val copyPwdState = rememberCopyButtonState(stringResource(R.string.sheet_action_copy_password), openedAt) {
+                    onCopyText(pwdClipLabel, content.password.orEmpty(), true)
                 }
                 Button(
-                    onClick = triggerCopyPwd,
+                    onClick = copyPwdState.trigger,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(56.dp),
                 ) {
-                    Text(text = copyPwdLabel, style = MaterialTheme.typography.labelLarge)
+                    Text(text = copyPwdState.label, style = MaterialTheme.typography.labelLarge)
                 }
                 Spacer(modifier = Modifier.height(12.dp))
                 SecondaryButtonsRow(
                     stack = stackSecondary,
-                    leftLabel = "打开 WLAN 设置",
+                    leftLabel = stringResource(R.string.sheet_action_wifi_settings_short),
                     onLeftClick = onOpenWifiSettings,
                     rightLabel = dismissLabel,
                     onRightClick = onDismiss,
@@ -932,28 +993,33 @@ private fun ActionButtonsArea(
         // Standard actionable types: Fido, WebUrl, Otp, AppLink
         else -> {
             val primaryLabel = when (content) {
-                is QrContent.Fido -> "打开授权"
-                is QrContent.WebUrl -> "打开链接"
-                is QrContent.Otp -> if (content.isMigration) "打开验证器" else "添加到验证器"
-                is QrContent.AppLink -> when (content.kind) {
-                    QrContent.AppLinkKind.TEL -> "打开拨号盘"
-                    QrContent.AppLinkKind.MAILTO -> "写邮件"
-                    QrContent.AppLinkKind.SMS -> "写短信"
-                    QrContent.AppLinkKind.GEO -> "打开地图"
-                    QrContent.AppLinkKind.GENERIC -> "用其他应用打开"
-                }
-                else -> "打开"
-            }
-            val (copyDefault, copyPayload, sensitive) = when (content) {
-                is QrContent.Fido -> Triple("复制原文", content.rawValue, true)
-                is QrContent.Otp -> Triple(
-                    if (content.isMigration) "复制原文" else "复制密钥",
-                    content.secret ?: content.rawValue,
-                    true,
+                is QrContent.Fido -> stringResource(R.string.sheet_action_authorize)
+                is QrContent.WebUrl -> stringResource(R.string.sheet_action_open_link)
+                is QrContent.Otp -> stringResource(
+                    if (content.isMigration) R.string.sheet_action_open_authenticator else R.string.sheet_action_add_authenticator,
                 )
-                else -> Triple("复制链接", content.rawValue, false)
+                is QrContent.AppLink -> when (content.kind) {
+                    QrContent.AppLinkKind.TEL -> stringResource(R.string.sheet_action_open_dialer)
+                    QrContent.AppLinkKind.MAILTO -> stringResource(R.string.sheet_action_write_email)
+                    QrContent.AppLinkKind.SMS -> stringResource(R.string.sheet_action_send_sms)
+                    QrContent.AppLinkKind.GEO -> stringResource(R.string.sheet_action_open_maps)
+                    QrContent.AppLinkKind.GENERIC -> stringResource(R.string.sheet_action_open_other_app)
+                }
+                else -> stringResource(R.string.sheet_action_open)
             }
-            val (copyLabel, triggerCopy) = rememberCopyButtonState(copyDefault, openedAt) {
+            val copyDefault = when (content) {
+                is QrContent.Fido -> stringResource(R.string.sheet_action_copy_raw)
+                is QrContent.Otp -> stringResource(
+                    if (content.isMigration) R.string.sheet_action_copy_raw else R.string.sheet_action_copy_secret,
+                )
+                else -> stringResource(R.string.sheet_action_copy_link)
+            }
+            val (copyPayload, sensitive) = when (content) {
+                is QrContent.Fido -> content.rawValue to true
+                is QrContent.Otp -> (content.secret ?: content.rawValue) to true
+                else -> content.rawValue to false
+            }
+            val copyState = rememberCopyButtonState(copyDefault, openedAt) {
                 onCopyText(copyDefault, copyPayload, sensitive)
             }
             Button(
@@ -967,8 +1033,8 @@ private fun ActionButtonsArea(
             Spacer(modifier = Modifier.height(12.dp))
             SecondaryButtonsRow(
                 stack = stackSecondary,
-                leftLabel = copyLabel,
-                onLeftClick = triggerCopy,
+                leftLabel = copyState.label,
+                onLeftClick = copyState.trigger,
                 rightLabel = dismissLabel,
                 onRightClick = onDismiss,
             )
@@ -984,12 +1050,15 @@ private fun HistorySummaryContentBody(
     onDeleteHistoryItem: (HistoryItem) -> Unit,
 ) {
     val context = LocalContext.current
-    val historyTimestamp = "扫描于 ${TimeFormatters.formatDetailTimestamp(context, state.historyItem.scannedAtMillis)}"
+    val historyTimestamp = stringResource(
+        R.string.sheet_scanned_at,
+        TimeFormatters.formatDetailTimestamp(context, state.historyItem.scannedAtMillis),
+    )
     val deleteIcon: @Composable () -> Unit = {
         IconButton(onClick = { guardTap(state.openedAtUptimeMs) { onDeleteHistoryItem(state.historyItem) } }) {
             Icon(
                 painter = painterResource(R.drawable.ic_delete),
-                contentDescription = "删除此条历史",
+                contentDescription = stringResource(R.string.sheet_cd_delete_history),
                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(22.dp),
             )
@@ -1001,8 +1070,8 @@ private fun HistorySummaryContentBody(
         is HistoryCardContent.FidoCleared -> {
             CardHeader(
                 iconRes = R.drawable.ic_passkey,
-                typeLabel = "通行密钥（FIDO）",
-                title = "来自其他设备的通行密钥请求",
+                typeLabel = stringResource(R.string.sheet_fido_type),
+                title = stringResource(R.string.sheet_fido_title),
                 subtitle = historyTimestamp,
                 isDanger = false,
                 trailingAction = deleteIcon,
@@ -1011,7 +1080,7 @@ private fun HistorySummaryContentBody(
             NoticeRow(
                 NoticeBanner(
                     NoticeLevel.INFO,
-                    "这条请求的原文已清除。通行密钥二维码本来就只在短时间内有效，请在电脑上刷新后重新扫码。",
+                    stringResource(R.string.sheet_fido_cleared_info),
                 ),
             )
             Spacer(modifier = Modifier.height(20.dp))
@@ -1021,28 +1090,40 @@ private fun HistorySummaryContentBody(
                     .fillMaxWidth()
                     .height(48.dp),
             ) {
-                Text(text = "关闭", style = MaterialTheme.typography.labelLarge)
+                Text(text = stringResource(R.string.sheet_action_close), style = MaterialTheme.typography.labelLarge)
             }
         }
 
         is HistoryCardContent.OtpSummary -> {
+            val serviceTitle = when {
+                summary.isMigration -> stringResource(R.string.sheet_otp_migration_title)
+                !summary.issuer.isNullOrBlank() -> summary.issuer
+                else -> stringResource(R.string.sheet_otp_unknown_service)
+            }
+            val paramText = if (summary.isMigration) {
+                null
+            } else if (!summary.otpType.isNullOrBlank()) {
+                formatOtpParamSummary(summary.otpType.uppercase(), summary.digits ?: 6, summary.period ?: 30)
+            } else {
+                summary.legacyParamSummary
+            }
             CardHeader(
                 iconRes = R.drawable.ic_encrypted,
-                typeLabel = "二步验证密钥",
-                title = summary.serviceName,
+                typeLabel = stringResource(R.string.sheet_otp_type),
+                title = serviceTitle,
                 subtitle = historyTimestamp,
                 isDanger = false,
                 trailingAction = deleteIcon,
             )
-            if (!summary.account.isNullOrBlank() || !summary.paramSummary.isNullOrBlank()) {
+            if (!summary.account.isNullOrBlank() || !paramText.isNullOrBlank()) {
                 Spacer(modifier = Modifier.height(16.dp))
                 ContentBox {
                     summary.account?.let {
-                        KeyValueRow(label = "账号", value = it)
-                        if (!summary.paramSummary.isNullOrBlank()) Spacer(modifier = Modifier.height(8.dp))
+                        KeyValueRow(label = stringResource(R.string.sheet_otp_label_account), value = it)
+                        if (!paramText.isNullOrBlank()) Spacer(modifier = Modifier.height(8.dp))
                     }
-                    summary.paramSummary?.let {
-                        KeyValueRow(label = "类型", value = it)
+                    paramText?.let {
+                        KeyValueRow(label = stringResource(R.string.sheet_otp_label_type), value = it)
                     }
                 }
             }
@@ -1050,7 +1131,7 @@ private fun HistorySummaryContentBody(
             NoticeRow(
                 NoticeBanner(
                     NoticeLevel.INFO,
-                    "出于安全考虑，密钥没有保存。需要时请重新扫码。",
+                    stringResource(R.string.sheet_otp_history_redacted),
                 ),
             )
             Spacer(modifier = Modifier.height(20.dp))
@@ -1060,14 +1141,16 @@ private fun HistorySummaryContentBody(
                     .fillMaxWidth()
                     .height(48.dp),
             ) {
-                Text(text = "关闭", style = MaterialTheme.typography.labelLarge)
+                Text(text = stringResource(R.string.sheet_action_close), style = MaterialTheme.typography.labelLarge)
             }
         }
 
         is HistoryCardContent.WifiSummary -> {
             CardHeader(
                 iconRes = R.drawable.ic_wifi,
-                typeLabel = if (summary.isOpen) "Wi-Fi 网络 · 开放" else "Wi-Fi 网络",
+                typeLabel = stringResource(
+                    if (summary.isOpen) R.string.sheet_wifi_type_open else R.string.sheet_wifi_type,
+                ),
                 title = summary.ssid,
                 subtitle = historyTimestamp,
                 isDanger = false,
@@ -1075,35 +1158,56 @@ private fun HistorySummaryContentBody(
             )
             Spacer(modifier = Modifier.height(16.dp))
             ContentBox {
-                KeyValueRow(label = "加密", value = summary.securityLabel)
+                KeyValueRow(
+                    label = stringResource(R.string.sheet_wifi_label_security),
+                    value = wifiSecurityLabel(summary.security),
+                )
                 if (summary.isHidden) {
                     Spacer(modifier = Modifier.height(8.dp))
-                    KeyValueRow(label = "隐藏网络", value = "是")
+                    KeyValueRow(
+                        label = stringResource(R.string.sheet_wifi_label_hidden),
+                        value = stringResource(R.string.sheet_wifi_hidden_yes),
+                    )
                 }
             }
             Spacer(modifier = Modifier.height(12.dp))
             NoticeRow(
                 NoticeBanner(
                     NoticeLevel.INFO,
-                    if (summary.isOpen) {
-                        "可在 WLAN 设置里连接此开放网络。"
-                    } else {
-                        "出于安全考虑，密码没有保存。需要时请重新扫码。"
-                    },
+                    stringResource(
+                        if (summary.isOpen) R.string.sheet_wifi_history_open_info else R.string.sheet_wifi_history_redacted,
+                    ),
                 ),
             )
             Spacer(modifier = Modifier.height(20.dp))
             SecondaryButtonsRow(
                 stack = stackSecondary,
-                leftLabel = "打开 WLAN 设置",
+                leftLabel = stringResource(R.string.sheet_action_wifi_settings_short),
                 onLeftClick = { guardTap(state.openedAtUptimeMs, onOpenWifiSettings) },
-                rightLabel = "关闭",
+                rightLabel = stringResource(R.string.sheet_action_close),
                 onRightClick = { guardTap(state.openedAtUptimeMs, onDismiss) },
             )
         }
 
         is HistoryCardContent.Full -> Unit
     }
+}
+
+@Composable
+private fun formatOtpParamSummary(typeUpper: String, digits: Int, period: Int): String {
+    return if (typeUpper == "TOTP") {
+        stringResource(R.string.sheet_otp_param_totp, typeUpper, digits, period)
+    } else {
+        stringResource(R.string.sheet_otp_param_other, typeUpper, digits)
+    }
+}
+
+@Composable
+private fun wifiSecurityLabel(security: QrContent.WifiSecurity): String = when (security) {
+    QrContent.WifiSecurity.WPA -> stringResource(R.string.sheet_wifi_security_wpa)
+    QrContent.WifiSecurity.WPA3 -> stringResource(R.string.sheet_wifi_security_wpa3)
+    QrContent.WifiSecurity.WEP -> stringResource(R.string.sheet_wifi_security_wep)
+    QrContent.WifiSecurity.OPEN -> stringResource(R.string.sheet_wifi_security_open)
 }
 
 @Composable
@@ -1213,7 +1317,11 @@ private fun ExpandableAnnotatedText(
     if (hasOverflow || expanded) {
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             TextButton(onClick = onToggleExpanded) {
-                Text(text = if (expanded) "收起" else "展开")
+                Text(
+                    text = stringResource(
+                        if (expanded) R.string.sheet_action_collapse else R.string.sheet_action_expand,
+                    ),
+                )
             }
         }
     }
@@ -1247,7 +1355,11 @@ private fun ExpandablePlainText(
     if (hasOverflow || expanded) {
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
             TextButton(onClick = onToggleExpanded) {
-                Text(text = if (expanded) "收起" else "展开")
+                Text(
+                    text = stringResource(
+                        if (expanded) R.string.sheet_action_collapse else R.string.sheet_action_expand,
+                    ),
+                )
             }
         }
     }
@@ -1358,7 +1470,7 @@ private fun KeyValueRow(label: String, value: String) {
             text = label,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.width(64.dp),
+            modifier = Modifier.width(80.dp),
         )
         SelectionContainer(modifier = Modifier.weight(1f)) {
             Text(
@@ -1482,43 +1594,44 @@ private fun SecondaryButtonsRow(
 }
 
 private fun buildWebUrlBanners(
+    context: Context,
     url: QrContent.WebUrl,
     multiQrCount: Int,
     noAppFound: Boolean,
 ): List<NoticeBanner> {
     if (noAppFound) {
-        return listOf(NoticeBanner(NoticeLevel.INFO, "没有找到浏览器。"))
+        return listOf(NoticeBanner(NoticeLevel.INFO, context.getString(R.string.sheet_url_no_browser)))
     }
     val list = mutableListOf<NoticeBanner>()
     if (url.hasUserInfo) {
         list += NoticeBanner(
             NoticeLevel.DANGER,
-            "链接里有「@」伪装：实际打开的网站是 ${url.asciiHost}，「@」前面的内容不是网址。",
+            context.getString(R.string.sheet_url_userinfo_danger, url.asciiHost),
         )
     }
     if (url.isIdn) {
         list += NoticeBanner(
             NoticeLevel.CAUTION,
-            "域名包含非英文字符，可能与常见网站形近，请按上方实际域名核对。",
+            context.getString(R.string.sheet_url_idn_caution),
         )
     }
     if (url.isHttpUnencrypted) {
         list += NoticeBanner(
             NoticeLevel.CAUTION,
-            "未加密连接（HTTP），内容可能被窃看或篡改。",
+            context.getString(R.string.sheet_url_http_caution),
         )
     }
     if (url.isIpHost) {
         list += NoticeBanner(
             NoticeLevel.CAUTION,
-            "直接使用 IP 地址，无法通过域名判断归属。",
+            context.getString(R.string.sheet_url_ip_caution),
         )
     }
     val prioritized = list.take(2).toMutableList()
     if (multiQrCount > 1 && prioritized.size < 2) {
         prioritized += NoticeBanner(
             NoticeLevel.INFO,
-            "图片中有 $multiQrCount 个二维码，这里显示的是最大的一个。",
+            context.getString(R.string.sheet_multi_qr_notice, multiQrCount),
         )
     }
     return prioritized

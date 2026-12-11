@@ -55,6 +55,8 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.semantics
@@ -65,8 +67,11 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import site.code4j.liteqr.R
+import site.code4j.liteqr.content.QrContent
+import site.code4j.liteqr.content.QrContentParser
 import site.code4j.liteqr.history.HistoryItem
 import site.code4j.liteqr.history.HistoryKind
+import site.code4j.liteqr.history.HistoryRepository
 import site.code4j.liteqr.ui.components.ThreeCornerMark
 import site.code4j.liteqr.ui.util.HistoryDateBucket
 import site.code4j.liteqr.ui.util.TimeFormatters
@@ -109,8 +114,8 @@ fun HistoryScreen(
         if (hasPendingUndo && undoEventId > 0L) {
             snackbarHostState.currentSnackbarData?.dismiss()
             val result = snackbarHostState.showSnackbar(
-                message = "已删除 1 条记录",
-                actionLabel = "撤销",
+                message = context.getString(R.string.history_deleted_snackbar),
+                actionLabel = context.getString(R.string.action_undo),
                 duration = SnackbarDuration.Long,
             )
             when (result) {
@@ -140,7 +145,7 @@ fun HistoryScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "历史记录",
+                        text = stringResource(R.string.history_title),
                         style = MaterialTheme.typography.titleLarge,
                     )
                 },
@@ -148,7 +153,7 @@ fun HistoryScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             painter = painterResource(R.drawable.ic_arrow_back),
-                            contentDescription = "返回扫码",
+                            contentDescription = stringResource(R.string.history_cd_back),
                         )
                     }
                 },
@@ -156,7 +161,7 @@ fun HistoryScreen(
                     if (items.isNotEmpty()) {
                         TextButton(onClick = onRequestClearAll) {
                             Text(
-                                text = "清空",
+                                text = stringResource(R.string.history_action_clear),
                                 style = MaterialTheme.typography.labelLarge,
                                 color = MaterialTheme.colorScheme.error,
                             )
@@ -199,7 +204,7 @@ fun HistoryScreen(
                                     .padding(horizontal = 16.dp, vertical = 10.dp),
                             ) {
                                 Text(
-                                    text = bucket.title,
+                                    text = stringResource(bucket.titleRes),
                                     style = MaterialTheme.typography.labelLarge,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
@@ -227,7 +232,7 @@ fun HistoryScreen(
 
                     item(key = "history_footer") {
                         Text(
-                            text = "仅保留最近 100 条 · 只存在本机",
+                            text = stringResource(R.string.history_footer),
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -253,20 +258,26 @@ fun HistoryScreen(
                 )
             },
             title = {
-                Text(text = "清空全部历史记录？")
+                Text(text = stringResource(R.string.history_clear_dialog_title))
             },
             text = {
-                Text(text = "将删除本机保存的全部 ${items.size} 条记录，无法恢复。")
+                Text(
+                    text = pluralStringResource(
+                        R.plurals.history_clear_dialog_desc,
+                        items.size,
+                        items.size,
+                    ),
+                )
             },
             dismissButton = {
                 TextButton(onClick = onDismissClearAll) {
-                    Text(text = "取消")
+                    Text(text = stringResource(R.string.action_cancel))
                 }
             },
             confirmButton = {
                 TextButton(onClick = onConfirmClearAll) {
                     Text(
-                        text = "清空",
+                        text = stringResource(R.string.history_action_clear),
                         color = MaterialTheme.colorScheme.error,
                     )
                 }
@@ -304,6 +315,9 @@ private fun SwipeableHistoryRow(
             thresholdTicked = false
         }
     }
+
+    val deleteActionLabel = stringResource(R.string.action_delete)
+    val (displayTitle, displaySubtitle) = localizedHistoryRowText(item)
 
     SwipeToDismissBox(
         state = dismissState,
@@ -355,7 +369,7 @@ private fun SwipeableHistoryRow(
                 .clickable(onClick = onClick)
                 .semantics {
                     customActions = listOf(
-                        CustomAccessibilityAction("删除") {
+                        CustomAccessibilityAction(deleteActionLabel) {
                             onDelete()
                             true
                         },
@@ -402,7 +416,7 @@ private fun SwipeableHistoryRow(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
-                        text = item.primaryTitle,
+                        text = displayTitle,
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
@@ -423,7 +437,7 @@ private fun SwipeableHistoryRow(
                 }
 
                 Text(
-                    text = item.effectiveSubtitle(),
+                    text = displaySubtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -432,6 +446,94 @@ private fun SwipeableHistoryRow(
             }
         }
     }
+}
+
+@Composable
+private fun localizedHistoryRowText(item: HistoryItem): Pair<String, String> {
+    return when (item.kind) {
+        HistoryKind.FIDO -> {
+            val title = stringResource(R.string.history_fido_title)
+            val subtitle = if (item.hasActiveFidoRaw) {
+                item.secondarySubtitle
+            } else {
+                stringResource(R.string.history_original_cleared)
+            }
+            title to subtitle
+        }
+        HistoryKind.WEB_URL -> {
+            val isUnencrypted = item.storedRaw?.startsWith("http://", ignoreCase = true) == true
+            val cleanPath = item.secondarySubtitle.removePrefix("未加密 · ")
+            val subtitle = if (isUnencrypted) {
+                stringResource(R.string.history_unencrypted_prefix, cleanPath)
+            } else {
+                cleanPath
+            }
+            item.primaryTitle to subtitle
+        }
+        HistoryKind.OTP -> {
+            val summary = remember(item.id, item.metaPayload) { HistoryRepository.decodeOtpSummary(item) }
+            val title = when {
+                summary.isMigration -> stringResource(R.string.sheet_otp_migration_title)
+                !summary.issuer.isNullOrBlank() -> summary.issuer
+                else -> stringResource(R.string.sheet_otp_type)
+            }
+            val subtitle = when {
+                summary.isMigration -> stringResource(R.string.sheet_otp_migration_subtitle)
+                !summary.account.isNullOrBlank() -> summary.account
+                else -> formatOtpSummarySubtitle(summary) ?: stringResource(R.string.sheet_otp_type)
+            }
+            title to subtitle
+        }
+        HistoryKind.WIFI -> {
+            val summary = remember(item.id, item.metaPayload) { HistoryRepository.decodeWifiSummary(item) }
+            val secShort = when (summary.security) {
+                QrContent.WifiSecurity.WPA -> "WPA"
+                QrContent.WifiSecurity.WPA3 -> "WPA3"
+                QrContent.WifiSecurity.WEP -> "WEP"
+                QrContent.WifiSecurity.OPEN -> stringResource(R.string.history_wifi_open_short)
+            }
+            summary.ssid to stringResource(R.string.history_wifi_subtitle, secShort)
+        }
+        HistoryKind.APP_LINK -> {
+            val parsed = remember(item.id, item.storedRaw) {
+                item.storedRaw?.let { QrContentParser.parse(it) as? QrContent.AppLink }
+            }
+            val title = when (parsed?.kind) {
+                QrContent.AppLinkKind.GEO -> stringResource(R.string.sheet_app_link_geo_title, parsed.targetLabel)
+                QrContent.AppLinkKind.GENERIC -> stringResource(R.string.sheet_app_link_generic_title, parsed.scheme)
+                else -> parsed?.targetLabel ?: item.primaryTitle
+            }
+            title to item.secondarySubtitle
+        }
+        HistoryKind.DANGEROUS -> {
+            stringResource(R.string.history_dangerous_title) to item.secondarySubtitle
+        }
+        HistoryKind.PLAIN_TEXT -> {
+            val rawLen = item.storedRaw?.length ?: item.primaryTitle.length
+            val legacyCharSubtitle = Regex("^\\d+ 字$").matches(item.secondarySubtitle)
+            val subtitle = if (item.secondarySubtitle.isBlank() || legacyCharSubtitle) {
+                pluralStringResource(R.plurals.history_plain_text_chars, rawLen, rawLen)
+            } else {
+                item.secondarySubtitle
+            }
+            item.primaryTitle to subtitle
+        }
+    }
+}
+
+@Composable
+private fun formatOtpSummarySubtitle(summary: site.code4j.liteqr.history.HistoryCardContent.OtpSummary): String? {
+    if (summary.isMigration) return null
+    val type = summary.otpType?.uppercase()
+    if (type != null) {
+        val digits = summary.digits ?: 6
+        return if (type == "TOTP") {
+            stringResource(R.string.sheet_otp_param_totp, type, digits, summary.period ?: 30)
+        } else {
+            stringResource(R.string.sheet_otp_param_other, type, digits)
+        }
+    }
+    return summary.legacyParamSummary
 }
 
 @Composable
@@ -458,14 +560,14 @@ private fun HistoryEmptyState(onGoScan: () -> Unit) {
             )
             Spacer(modifier = Modifier.height(20.dp))
             Text(
-                text = "还没有扫码记录",
+                text = stringResource(R.string.history_empty_title),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
             Spacer(modifier = Modifier.height(8.dp))
             Text(
-                text = "扫过的内容会自动保存在这里，最多 100 条，只存在本机。",
+                text = stringResource(R.string.history_empty_desc),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -475,7 +577,7 @@ private fun HistoryEmptyState(onGoScan: () -> Unit) {
                 onClick = onGoScan,
                 modifier = Modifier.height(48.dp),
             ) {
-                Text(text = "去扫码")
+                Text(text = stringResource(R.string.history_empty_action))
             }
         }
     }

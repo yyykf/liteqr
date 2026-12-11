@@ -25,14 +25,6 @@ data class HistoryItem(
 ) {
     val hasActiveFidoRaw: Boolean
         get() = kind == HistoryKind.FIDO && !ephemeralFidoRaw.isNullOrBlank()
-
-    fun effectiveSubtitle(): String {
-        return if (kind == HistoryKind.FIDO && ephemeralFidoRaw.isNullOrBlank()) {
-            "原文已清除"
-        } else {
-            secondarySubtitle
-        }
-    }
 }
 
 sealed interface HistoryCardContent {
@@ -40,13 +32,16 @@ sealed interface HistoryCardContent {
     data class FidoCleared(val scannedAtMillis: Long) : HistoryCardContent
     data class OtpSummary(
         val isMigration: Boolean,
-        val serviceName: String,
+        val issuer: String?,
         val account: String?,
-        val paramSummary: String?,
+        val otpType: String?,
+        val digits: Int?,
+        val period: Int?,
+        val legacyParamSummary: String? = null,
     ) : HistoryCardContent
     data class WifiSummary(
         val ssid: String,
-        val securityLabel: String,
+        val security: QrContent.WifiSecurity,
         val isOpen: Boolean,
         val isHidden: Boolean,
     ) : HistoryCardContent

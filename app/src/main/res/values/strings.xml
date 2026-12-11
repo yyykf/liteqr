@@ -1,5 +1,190 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- App & entry points -->
     <string name="app_name">LiteQR</string>
     <string name="tile_scan_label">Scan QR</string>
+
+    <!-- Scanner screen -->
+    <string name="scanner_hint_align">Point at a QR code to scan</string>
+    <string name="scanner_hint_zoom">Too small or far? Pinch to zoom, or tap 1×</string>
+    <string name="scanner_camera_unavailable_title">Camera temporarily unavailable</string>
+    <string name="scanner_camera_unavailable_desc">It may be in use by another app.</string>
+    <string name="scanner_action_retry">Retry</string>
+    <string name="scanner_permission_needed_title">Camera access needed to scan</string>
+    <string name="scanner_permission_needed_desc">Frames are processed on-device only. This app has no network permission and cannot upload anything.</string>
+    <string name="scanner_action_allow_camera">Allow camera</string>
+    <string name="scanner_permission_denied_title">Camera permission is off</string>
+    <string name="scanner_permission_denied_desc">Enable it in system settings: Permissions → Camera → Allow only while using the app</string>
+    <string name="scanner_action_open_settings">Open settings</string>
+    <string name="scanner_action_pick_gallery">Choose from gallery</string>
+    <string name="scanner_cd_zoom">Zoom, currently %1$s</string>
+    <string name="scanner_cd_pick_gallery">Choose image from gallery</string>
+    <string name="scanner_cd_torch_on">Turn on flashlight</string>
+    <string name="scanner_cd_torch_off">Turn off flashlight</string>
+    <string name="scanner_cd_history">Scan history</string>
+
+    <!-- History screen -->
+    <string name="history_title">History</string>
+    <string name="history_cd_back">Back to scanner</string>
+    <string name="history_action_clear">Clear</string>
+    <string name="history_footer">Keeps up to 100 recent scans · Stored on this device only</string>
+    <string name="history_empty_title">No scans yet</string>
+    <string name="history_empty_desc">Scanned QR codes are saved here automatically, up to 100 items on this device only.</string>
+    <string name="history_empty_action">Scan now</string>
+    <string name="history_clear_dialog_title">Clear all history?</string>
+    <plurals name="history_clear_dialog_desc">
+        <item quantity="one">This will permanently delete %1$d saved item on this device.</item>
+        <item quantity="other">This will permanently delete all %1$d saved items on this device.</item>
+    </plurals>
+    <string name="action_cancel">Cancel</string>
+    <string name="history_deleted_snackbar">1 item deleted</string>
+    <string name="action_undo">Undo</string>
+    <string name="action_delete">Delete</string>
+    <string name="history_bucket_today">Today</string>
+    <string name="history_bucket_yesterday">Yesterday</string>
+    <string name="history_bucket_last_7_days">Last 7 days</string>
+    <string name="history_bucket_older">Older</string>
+    <string name="history_fido_title">Passkey request</string>
+    <string name="history_original_cleared">Original payload cleared</string>
+    <string name="history_unencrypted_prefix">Unencrypted · %1$s</string>
+    <string name="history_dangerous_title">Text (opening disabled)</string>
+    <string name="history_wifi_subtitle">Wi-Fi · %1$s</string>
+    <string name="history_wifi_open_short">Open</string>
+
+    <!-- Time formatting -->
+    <string name="time_today_at">Today %1$s</string>
+    <string name="time_yesterday_at">Yesterday %1$s</string>
+    <string name="time_just_now">just now</string>
+    <plurals name="time_minutes_ago">
+        <item quantity="one">%1$d min ago</item>
+        <item quantity="other">%1$d mins ago</item>
+    </plurals>
+    <plurals name="time_hours_ago">
+        <item quantity="one">%1$d hr ago</item>
+        <item quantity="other">%1$d hrs ago</item>
+    </plurals>
+    <plurals name="time_days_ago">
+        <item quantity="one">%1$d day ago</item>
+        <item quantity="other">%1$d days ago</item>
+    </plurals>
+    <string name="sheet_scanned_at">Scanned %1$s</string>
+
+    <!-- Result bottom sheet: common & image decode -->
+    <string name="sheet_decoding_image">Scanning image…</string>
+    <string name="sheet_image_type">Image scan</string>
+    <string name="sheet_image_unreadable_title">Cannot read this image</string>
+    <string name="sheet_image_unreadable_desc">The image may be corrupted, stored offline in cloud photos, or access expired. Choose a local image and try again.</string>
+    <string name="sheet_image_no_qr_title">No QR code found</string>
+    <string name="sheet_image_no_qr_desc">No QR code was detected in this image. Very small, cropped, or blurry codes may fail to decode.</string>
+    <string name="sheet_action_scan_again">Scan again</string>
+    <string name="sheet_action_close">Close</string>
+    <string name="sheet_action_pick_another">Choose another image</string>
+    <string name="sheet_cd_delete_history">Delete this history item</string>
+    <string name="sheet_action_copied">Copied</string>
+    <string name="sheet_action_expand">Expand</string>
+    <string name="sheet_action_collapse">Collapse</string>
+    <string name="sheet_action_view_raw">View raw</string>
+    <string name="sheet_multi_qr_notice">%1$d QR codes found in this image. Showing the largest one.</string>
+
+    <!-- Result bottom sheet: FIDO / Passkey -->
+    <string name="sheet_fido_type">Passkey (FIDO)</string>
+    <string name="sheet_fido_title">Passkey request from another device</string>
+    <string name="sheet_fido_no_gms">No verified Google Play services component is available on this device to handle Passkey requests.</string>
+    <string name="sheet_fido_history_stale">Scanned %1$s. Passkey QR codes expire quickly — if nothing happens, refresh the QR code on your computer and scan again.</string>
+    <string name="sheet_fido_info">Continue only if you are actively signing in or creating a passkey. Bluetooth and biometric verification are handled by the system.</string>
+    <string name="sheet_fido_cleared_info">The raw payload was cleared. Passkey QR codes are short-lived — refresh the code on your computer and scan again.</string>
+    <string name="sheet_action_authorize">Open authorization</string>
+    <string name="sheet_action_copy_raw">Copy raw</string>
+
+    <!-- Result bottom sheet: Web URL -->
+    <string name="sheet_url_type">Web link</string>
+    <string name="sheet_url_type_http">Web link · Unencrypted</string>
+    <string name="sheet_url_unicode_host">Display domain: %1$s</string>
+    <string name="sheet_url_no_browser">No browser app found.</string>
+    <string name="sheet_url_userinfo_danger">Contains an \"@\" disguise: this link actually opens %1$s. Everything before \"@\" is not the destination host.</string>
+    <string name="sheet_url_idn_caution">Domain contains non-ASCII characters that may mimic a known site. Verify the actual ASCII domain above.</string>
+    <string name="sheet_url_http_caution">Unencrypted connection (HTTP). Traffic may be viewed or tampered with.</string>
+    <string name="sheet_url_ip_caution">Uses a raw IP address. Ownership cannot be verified by domain name.</string>
+    <string name="sheet_action_open_link">Open link</string>
+    <string name="sheet_action_open_anyway">Open anyway</string>
+    <string name="sheet_action_copy_link">Copy link</string>
+
+    <!-- Result bottom sheet: OTP -->
+    <string name="sheet_otp_type">Two-factor key</string>
+    <string name="sheet_otp_migration_title">Authenticator migration</string>
+    <string name="sheet_otp_migration_subtitle">Authenticator export</string>
+    <string name="sheet_otp_unknown_service">Unknown service</string>
+    <string name="sheet_otp_param_totp">%1$s · %2$d digits · %3$ds</string>
+    <string name="sheet_otp_param_other">%1$s · %2$d digits</string>
+    <string name="sheet_otp_label_account">Account</string>
+    <string name="sheet_otp_label_type">Type</string>
+    <string name="sheet_otp_label_secret">Secret</string>
+    <string name="sheet_otp_cd_hide_secret">Hide secret</string>
+    <string name="sheet_otp_cd_show_secret">Show secret</string>
+    <string name="sheet_otp_copy_full_uri">Copy full URI</string>
+    <string name="sheet_otp_no_app">No authenticator app found. Copy the secret and add it manually.</string>
+    <string name="sheet_otp_caution">This secret is the second key to your account. Do not screenshot or share it.</string>
+    <string name="sheet_otp_history_redacted">For your security, the secret was not saved. Scan again when needed.</string>
+    <string name="sheet_action_add_authenticator">Add to authenticator</string>
+    <string name="sheet_action_open_authenticator">Open authenticator</string>
+    <string name="sheet_action_copy_secret">Copy secret</string>
+
+    <!-- Result bottom sheet: Wi-Fi -->
+    <string name="sheet_wifi_type">Wi-Fi network</string>
+    <string name="sheet_wifi_type_open">Wi-Fi network · Open</string>
+    <string name="sheet_wifi_label_security">Security</string>
+    <string name="sheet_wifi_label_password">Password</string>
+    <string name="sheet_wifi_label_hidden">Hidden</string>
+    <string name="sheet_wifi_hidden_yes">Yes</string>
+    <string name="sheet_wifi_security_wpa">WPA / WPA2 / WPA3</string>
+    <string name="sheet_wifi_security_wpa3">WPA3</string>
+    <string name="sheet_wifi_security_wep">WEP (Insecure)</string>
+    <string name="sheet_wifi_security_open">Open network</string>
+    <string name="sheet_wifi_cd_copy_ssid">Copy network name</string>
+    <string name="sheet_wifi_cd_hide_password">Hide password</string>
+    <string name="sheet_wifi_cd_show_password">Show password</string>
+    <string name="sheet_wifi_open_caution">Open networks are unencrypted. Avoid sending sensitive information.</string>
+    <string name="sheet_wifi_secured_info">Copy the password, then select this network in Wi-Fi settings and paste it.</string>
+    <string name="sheet_wifi_history_open_info">You can connect to this open network in Wi-Fi settings.</string>
+    <string name="sheet_wifi_history_redacted">For your security, the password was not saved. Scan again when needed.</string>
+    <string name="sheet_action_open_wifi_settings">Open Wi-Fi settings</string>
+    <string name="sheet_action_wifi_settings_short">Wi-Fi settings</string>
+    <string name="sheet_action_copy_ssid">Copy name</string>
+    <string name="sheet_action_copy_password">Copy password</string>
+
+    <!-- Result bottom sheet: App link, Dangerous, PlainText -->
+    <string name="sheet_app_link_type">App link</string>
+    <string name="sheet_app_link_geo_title">Location · %1$s</string>
+    <string name="sheet_app_link_generic_title">%1$s link</string>
+    <string name="sheet_app_link_no_app">No app found to open this link. Copy it and try again after installing a compatible app.</string>
+    <string name="sheet_app_link_info">Will be handed off to an installed app that handles %1$s: links.</string>
+    <string name="sheet_action_open_dialer">Open dialer</string>
+    <string name="sheet_action_write_email">Write email</string>
+    <string name="sheet_action_send_sms">Send SMS</string>
+    <string name="sheet_action_open_maps">Open maps</string>
+    <string name="sheet_action_open_other_app">Open in another app</string>
+    <string name="sheet_action_open">Open</string>
+
+    <string name="sheet_dangerous_type">Text · Opening disabled</string>
+    <string name="sheet_dangerous_title">%1$s: content</string>
+    <string name="sheet_dangerous_desc">This content uses the %1$s: scheme, which may access local files or execute scripts. Viewing and copying only — opening is disabled.</string>
+    <string name="sheet_action_copy_content">Copy content</string>
+
+    <plurals name="sheet_plain_text_type">
+        <item quantity="one">Plain text · %1$d char</item>
+        <item quantity="other">Plain text · %1$d chars</item>
+    </plurals>
+    <plurals name="history_plain_text_chars">
+        <item quantity="one">%1$d char</item>
+        <item quantity="other">%1$d chars</item>
+    </plurals>
+    <string name="sheet_action_copy_text">Copy text</string>
+
+    <!-- Clipboard labels -->
+    <string name="clip_label_qr_content">QR content</string>
+    <string name="clip_label_qr_text">QR text</string>
+    <string name="clip_label_web_link">Web link</string>
+    <string name="clip_label_otp_uri">OTP URI</string>
+    <string name="clip_label_wifi_ssid">Wi-Fi name</string>
+    <string name="clip_label_wifi_password">Wi-Fi password</string>
 </resources>

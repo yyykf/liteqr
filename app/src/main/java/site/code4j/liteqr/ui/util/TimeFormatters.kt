@@ -2,16 +2,18 @@ package site.code4j.liteqr.ui.util
 
 import android.content.Context
 import android.text.format.DateFormat
+import androidx.annotation.StringRes
+import site.code4j.liteqr.R
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
-enum class HistoryDateBucket(val title: String) {
-    TODAY("今天"),
-    YESTERDAY("昨天"),
-    LAST_7_DAYS("近 7 天"),
-    OLDER("更早"),
+enum class HistoryDateBucket(@get:StringRes val titleRes: Int) {
+    TODAY(R.string.history_bucket_today),
+    YESTERDAY(R.string.history_bucket_yesterday),
+    LAST_7_DAYS(R.string.history_bucket_last_7_days),
+    OLDER(R.string.history_bucket_older),
 }
 
 object TimeFormatters {
@@ -35,28 +37,18 @@ object TimeFormatters {
         bucket: HistoryDateBucket,
         nowMillis: Long = System.currentTimeMillis(),
     ): String {
-        val is24h = DateFormat.is24HourFormat(context)
-        val timePattern = if (is24h) "HH:mm" else "a h:mm"
-        val date = Date(timestampMillis)
         val locale = Locale.getDefault()
+        val timePattern = timePatternFor(context, locale)
+        val date = Date(timestampMillis)
 
         return when (bucket) {
             HistoryDateBucket.TODAY,
             HistoryDateBucket.YESTERDAY -> SimpleDateFormat(timePattern, locale).format(date)
             HistoryDateBucket.LAST_7_DAYS -> {
-                val weekday = weekdayLabel(timestampMillis)
+                val weekday = SimpleDateFormat("EEE", locale).format(date)
                 "$weekday ${SimpleDateFormat(timePattern, locale).format(date)}"
             }
-            HistoryDateBucket.OLDER -> {
-                val itemCal = Calendar.getInstance().apply { timeInMillis = timestampMillis }
-                val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
-                val pattern = if (itemCal.get(Calendar.YEAR) == nowCal.get(Calendar.YEAR)) {
-                    "M月d日"
-                } else {
-                    "yyyy年M月d日"
-                }
-                SimpleDateFormat(pattern, locale).format(date)
-            }
+            HistoryDateBucket.OLDER -> formatOlderDate(timestampMillis, nowMillis, locale)
         }
     }
 
@@ -66,47 +58,55 @@ object TimeFormatters {
         nowMillis: Long = System.currentTimeMillis(),
     ): String {
         val bucket = bucketFor(timestampMillis, nowMillis)
-        val is24h = DateFormat.is24HourFormat(context)
-        val timeStr = SimpleDateFormat(if (is24h) "HH:mm" else "a h:mm", Locale.getDefault())
-            .format(Date(timestampMillis))
+        val locale = Locale.getDefault()
+        val date = Date(timestampMillis)
+        val timeStr = SimpleDateFormat(timePatternFor(context, locale), locale).format(date)
+
         return when (bucket) {
-            HistoryDateBucket.TODAY -> "今天 $timeStr"
-            HistoryDateBucket.YESTERDAY -> "昨天 $timeStr"
-            HistoryDateBucket.LAST_7_DAYS -> "${weekdayLabel(timestampMillis)} $timeStr"
-            HistoryDateBucket.OLDER -> {
-                val itemCal = Calendar.getInstance().apply { timeInMillis = timestampMillis }
-                val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
-                val datePart = if (itemCal.get(Calendar.YEAR) == nowCal.get(Calendar.YEAR)) {
-                    SimpleDateFormat("M月d日", Locale.getDefault()).format(Date(timestampMillis))
-                } else {
-                    SimpleDateFormat("yyyy年M月d日", Locale.getDefault()).format(Date(timestampMillis))
-                }
-                "$datePart $timeStr"
+            HistoryDateBucket.TODAY -> context.getString(R.string.time_today_at, timeStr)
+            HistoryDateBucket.YESTERDAY -> context.getString(R.string.time_yesterday_at, timeStr)
+            HistoryDateBucket.LAST_7_DAYS -> "${SimpleDateFormat("EEE", locale).format(date)} $timeStr"
+            HistoryDateBucket.OLDER -> "${formatOlderDate(timestampMillis, nowMillis, locale)} $timeStr"
+        }
+    }
+
+    fun formatRelativeAge(
+        context: Context,
+        timestampMillis: Long,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): String {
+        val diffSec = ((nowMillis - timestampMillis).coerceAtLeast(0L)) / 1000L
+        return when {
+            diffSec < 60L -> context.getString(R.string.time_just_now)
+            diffSec < 3600L -> {
+                val mins = (diffSec / 60L).toInt()
+                context.resources.getQuantityString(R.plurals.time_minutes_ago, mins, mins)
+            }
+            diffSec < 86400L -> {
+                val hrs = (diffSec / 3600L).toInt()
+                context.resources.getQuantityString(R.plurals.time_hours_ago, hrs, hrs)
+            }
+            else -> {
+                val days = (diffSec / 86400L).toInt()
+                context.resources.getQuantityString(R.plurals.time_days_ago, days, days)
             }
         }
     }
 
-    fun formatRelativeAge(timestampMillis: Long, nowMillis: Long = System.currentTimeMillis()): String {
-        val diffSec = ((nowMillis - timestampMillis).coerceAtLeast(0L)) / 1000L
-        return when {
-            diffSec < 60L -> "刚刚"
-            diffSec < 3600L -> "${diffSec / 60L} 分钟前"
-            diffSec < 86400L -> "${diffSec / 3600L} 小时前"
-            else -> "${diffSec / 86400L} 天前"
+    private fun timePatternFor(context: Context, locale: Locale): String {
+        return if (DateFormat.is24HourFormat(context)) {
+            "HH:mm"
+        } else {
+            DateFormat.getBestDateTimePattern(locale, "hm")
         }
     }
 
-    private fun weekdayLabel(timestampMillis: Long): String {
-        val cal = Calendar.getInstance().apply { timeInMillis = timestampMillis }
-        return when (cal.get(Calendar.DAY_OF_WEEK)) {
-            Calendar.MONDAY -> "周一"
-            Calendar.TUESDAY -> "周二"
-            Calendar.WEDNESDAY -> "周三"
-            Calendar.THURSDAY -> "周四"
-            Calendar.FRIDAY -> "周五"
-            Calendar.SATURDAY -> "周六"
-            else -> "周日"
-        }
+    private fun formatOlderDate(timestampMillis: Long, nowMillis: Long, locale: Locale): String {
+        val itemCal = Calendar.getInstance().apply { timeInMillis = timestampMillis }
+        val nowCal = Calendar.getInstance().apply { timeInMillis = nowMillis }
+        val skeleton = if (itemCal.get(Calendar.YEAR) == nowCal.get(Calendar.YEAR)) "MMMd" else "yMMMd"
+        val pattern = DateFormat.getBestDateTimePattern(locale, skeleton)
+        return SimpleDateFormat(pattern, locale).format(Date(timestampMillis))
     }
 
     private fun startOfDayMillis(timeMillis: Long): Long {

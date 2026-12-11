@@ -81,6 +81,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -238,13 +239,13 @@ fun ScannerScreen(
         if (hasPlayedHintsThisEntry) return@LaunchedEffect
         hasPlayedHintsThisEntry = true
 
-        hintText = "对准二维码即可识别"
+        hintText = context.getString(R.string.scanner_hint_align)
         delay(3000L)
         hintText = null
 
         delay(5000L)
         if (!isCardOpen && !isScanLocked) {
-            hintText = "太小或太远？双指放大，或点一下 1×"
+            hintText = context.getString(R.string.scanner_hint_zoom)
             delay(5000L)
             hintText = null
         }
@@ -454,36 +455,36 @@ fun ScannerScreen(
             cameraError -> {
                 CenterStatusGuidance(
                     iconRes = R.drawable.ic_no_photography,
-                    title = "相机暂时不可用",
-                    description = "可能正被其他应用占用。",
-                    primaryButtonLabel = "重试",
+                    title = stringResource(R.string.scanner_camera_unavailable_title),
+                    description = stringResource(R.string.scanner_camera_unavailable_desc),
+                    primaryButtonLabel = stringResource(R.string.scanner_action_retry),
                     onPrimaryClick = {
                         cameraError = false
                         cameraRetryKey++
                     },
-                    secondaryLabel = "从相册选择图片",
+                    secondaryLabel = stringResource(R.string.scanner_action_pick_gallery),
                     onSecondaryClick = onPickFromGallery,
                 )
             }
             permissionState == CameraPermissionUiState.DeniedOnce -> {
                 CenterStatusGuidance(
                     iconRes = R.drawable.ic_no_photography,
-                    title = "需要相机权限才能扫码",
-                    description = "画面只在本机处理。本应用没有联网权限，无法上传任何内容。",
-                    primaryButtonLabel = "允许使用相机",
+                    title = stringResource(R.string.scanner_permission_needed_title),
+                    description = stringResource(R.string.scanner_permission_needed_desc),
+                    primaryButtonLabel = stringResource(R.string.scanner_action_allow_camera),
                     onPrimaryClick = onRequestPermission,
-                    secondaryLabel = "从相册选择图片",
+                    secondaryLabel = stringResource(R.string.scanner_action_pick_gallery),
                     onSecondaryClick = onPickFromGallery,
                 )
             }
             permissionState == CameraPermissionUiState.PermanentlyDenied -> {
                 CenterStatusGuidance(
                     iconRes = R.drawable.ic_no_photography,
-                    title = "相机权限已关闭",
-                    description = "请在系统设置里打开：权限 → 相机 → 仅在使用中允许",
-                    primaryButtonLabel = "前往系统设置",
+                    title = stringResource(R.string.scanner_permission_denied_title),
+                    description = stringResource(R.string.scanner_permission_denied_desc),
+                    primaryButtonLabel = stringResource(R.string.scanner_action_open_settings),
                     onPrimaryClick = onOpenSettings,
-                    secondaryLabel = "从相册选择图片",
+                    secondaryLabel = stringResource(R.string.scanner_action_pick_gallery),
                     onSecondaryClick = onPickFromGallery,
                 )
             }
@@ -729,6 +730,8 @@ private fun ZoomPill(
         String.format(Locale.US, "%.1f×", roundedTenth)
     }
 
+    val zoomCd = stringResource(R.string.scanner_cd_zoom, formatted)
+
     Box(
         modifier = Modifier
             .defaultMinSize(minWidth = 52.dp, minHeight = 48.dp)
@@ -739,7 +742,7 @@ private fun ZoomPill(
                 onClick = onClick,
             )
             .semantics {
-                contentDescription = "缩放，当前 $formatted"
+                contentDescription = zoomCd
             },
         contentAlignment = Alignment.Center,
     ) {
@@ -808,13 +811,16 @@ private fun BottomToolCapsule(
     ) {
         CapsuleIconButton(
             iconRes = R.drawable.ic_photo_library,
-            contentDescription = "从相册选择图片",
+            contentDescription = stringResource(R.string.scanner_cd_pick_gallery),
             tint = ViewfinderTokens.Content,
             enabled = true,
             onClick = onPickFromGallery,
         )
 
         if (showFlashlight) {
+            val torchCd = stringResource(
+                if (torchOn) R.string.scanner_cd_torch_off else R.string.scanner_cd_torch_on,
+            )
             Box(
                 modifier = Modifier
                     .width(56.dp)
@@ -826,7 +832,7 @@ private fun BottomToolCapsule(
                         onClick = onToggleTorch,
                     )
                     .semantics {
-                        contentDescription = if (torchOn) "关闭手电筒" else "打开手电筒"
+                        contentDescription = torchCd
                     },
                 contentAlignment = Alignment.Center,
             ) {
@@ -851,7 +857,7 @@ private fun BottomToolCapsule(
 
         CapsuleIconButton(
             iconRes = R.drawable.ic_history,
-            contentDescription = "历史记录",
+            contentDescription = stringResource(R.string.scanner_cd_history),
             tint = ViewfinderTokens.Content,
             enabled = true,
             onClick = onOpenHistory,
