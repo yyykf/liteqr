@@ -1,0 +1,30 @@
+# Android / Gradle build outputs
+*.apk
+*.aab
+*.ap_
+*.dex
+.gradle/
+.kotlin/
+build/
+app/build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local environment & signing secrets (NEVER commit!)
+local.properties
+keystore.properties
+signing/
+*.jks
+*.keystore
+*.p12
+*.pem
+
+# Internal planning & scratch artifacts
+.project_context/
+.tmp/
+
+# IDE & OS
+.idea/
+*.iml
+.DS_Store
